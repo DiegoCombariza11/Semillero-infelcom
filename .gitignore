@@ -46,6 +46,9 @@ postgres-data/
 compose.override.yml
 docker-compose.override.yml
 
+# Almacenamiento de multimedia local (Fase 6 del backend)
+storage/
+
 # Logs and temporary files
 *.log
 logs/
