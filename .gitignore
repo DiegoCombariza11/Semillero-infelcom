@@ -1,0 +1,17 @@
+# .NET
+bin/
+obj/
+*.user
+
+# Rider / IntelliJ
+.idea/
+
+# Secrets locales
+.env
+
+# Almacenamiento de multimedia local (Fase 6)
+storage/
+
+# OS
+.DS_Store
+Thumbs.db
