@@ -3,10 +3,41 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Semillero.Api.Common.Audit;
+using Semillero.Api.Common.Auth;
+using Semillero.Api.Common.Errors;
+using Semillero.Api.Data;
+using Semillero.Api.Domain;
+using Semillero.Api.Modules.Auth;
+using Semillero.Api.Modules.Miembros;
+using Semillero.Api.Modules.Postulaciones;
+using Semillero.Api.Modules.Proyectos;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// --- Base de datos: InMemory hoy (provisional para el MVP), Postgres cuando se conecte
+// la BD real. Un solo punto de cambio: Database:Provider=Postgres + ConnectionStrings:Default. ---
+var dbProvider = builder.Configuration["Database:Provider"] ?? "InMemory";
+builder.Services.AddDbContext<AppDbContext>(options =>
+{
+    if (dbProvider == "Postgres")
+        options.UseNpgsql(builder.Configuration.GetConnectionString("Default"));
+    else
+        options.UseInMemoryDatabase("semillero");
+});
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditService>();
+builder.Services.AddSingleton<JwtService>();
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();
+
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<MiembrosService>();
+builder.Services.AddScoped<ProyectosService>();
+builder.Services.AddScoped<PostulacionesService>();
 
 // --- Controllers + JSON: enums as strings (RNF-22 contract, no hardcoded ints on the front) ---
 builder.Services
@@ -46,6 +77,18 @@ builder.Services
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             ClockSkew = TimeSpan.FromSeconds(30)
+        };
+        // RF-008: sin refresh token ni blacklist en el MVP, la revocación se logra
+        // revalidando el estado del miembro en BD en cada petición autenticada.
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async ctx =>
+            {
+                var miembroId = int.Parse(ctx.Principal!.FindFirst("miembroId")!.Value);
+                var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var activo = await db.Miembros.AnyAsync(m => m.Id == miembroId && m.Estado == EstadoMiembro.ACTIVO);
+                if (!activo) ctx.Fail("El miembro ya no está activo.");
+            }
         };
     });
 
@@ -110,6 +153,13 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (dbProvider != "Postgres") db.Database.EnsureCreated();
+    Seed.Ejecutar(db);
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

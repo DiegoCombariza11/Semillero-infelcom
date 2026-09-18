@@ -6,34 +6,43 @@ plan de ejecución en `PLAN_MVP_BACKEND.md`.
 
 ## Stack
 
-ASP.NET Core Web API (.NET 10) + EF Core + PostgreSQL, JWT Bearer, Swagger.
+ASP.NET Core Web API (.NET 10) + EF Core + JWT Bearer + Swagger.
+Base de datos: **EF Core InMemory (provisional)** — no requiere Docker ni PostgreSQL
+para probar el MVP. Ver `GUIA_POSTMAN.md` sección 9 para pasar a PostgreSQL.
 
 ## Requisitos
 
 - .NET SDK 10 (`dotnet --list-sdks`)
-- Docker Desktop
-- `dotnet-ef` como herramienta global: `dotnet tool install -g dotnet-ef`
 
 ## Levantar en local
 
 ```bash
-docker compose up -d postgres
 cd src/Semillero.Api
 dotnet run
 ```
 
-Swagger: https://localhost:7282/swagger (o el puerto que imprima la consola).
-Health check: `GET /api/v1/health`.
+La consola imprime la URL (p. ej. `http://localhost:5009`). Cada arranque recrea la
+base de datos en memoria y la llena con datos semilla (miembros, proyectos, catálogos,
+guías — ver `Data/Seed.cs`).
 
-La configuración de `Development` (cadena de conexión, clave JWT de prueba) ya está en
-`appsettings.Development.json` — no es un secreto real, solo sirve para levantar en local.
-Para otros entornos, copia `.env.example` a `.env` y ajusta los valores.
+- Swagger: `http://localhost:5009/swagger`
+- Health check: `GET /api/v1/health`
+
+## Probar con Postman
+
+Ver **`GUIA_POSTMAN.md`**: guion de demo paso a paso, credenciales semilla, referencia
+completa de endpoints y errores. Todos los pasos fueron verificados contra la API real.
 
 ## Estructura
 
-Ver `PLAN_MVP_BACKEND.md` sección 1 para el detalle de la arquitectura (un solo proyecto,
-carpetas por módulo, reglas de negocio puras en `Domain/Rules`).
+Ver `PLAN_MVP_BACKEND.md` sección 1 para el detalle de la arquitectura (un solo
+proyecto, carpetas por módulo, reglas de negocio puras en `Domain/Rules`).
 
 ## Estado
 
-Fase 0 (andamiaje) completada. Ver `PLAN_MVP_BACKEND.md` para las fases siguientes.
+MVP funcional: autenticación, RBAC, catálogos maestros, directorio de miembros,
+catálogo de proyectos con flujo editorial completo (borrador → revisión → publicado/
+rechazado → archivado), postulaciones con anti-spam por rate limit, noticias, guías
+con visibilidad pública/interna, y auditoría de operaciones críticas. Ver
+`GUIA_POSTMAN.md` sección 7 para las limitaciones conocidas (deliberadas) de esta
+entrega.

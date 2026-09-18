@@ -2,6 +2,15 @@
 
 Fuente: `SRS_Portal_Semillero_VR-XR.md` (SRS-SVRXR-001 v1.1). Objetivo: backend funcional, demostrable hoy por Postman, listo para conectar con el front Angular.
 
+> **Actualización:** por decisión del usuario, la base de datos se dejó **provisional
+> (EF Core InMemory)** para no complicar la demo de hoy con Docker/PostgreSQL. El
+> `docker-compose.yml` y el `AppDbContext` ya están listos para pasar a PostgreSQL con
+> un solo cambio de configuración (`Database:Provider=Postgres`) cuando se necesite
+> persistencia real — ver `GUIA_POSTMAN.md` sección 9. Los tests xUnit de la Fase 4
+> quedaron pendientes (no se pidieron para esta entrega); toda la validación de este
+> MVP se hizo probando cada escenario en vivo contra la API — ver `GUIA_POSTMAN.md`
+> sección 8.
+
 ---
 
 ## 0. Decisiones de alcance (léelas antes de empezar)
