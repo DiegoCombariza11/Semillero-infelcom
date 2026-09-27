@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Semillero.Api/Semillero.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Semillero.Tests/Semillero.Tests.csproj" />
+  </Folder>
+</Solution>
