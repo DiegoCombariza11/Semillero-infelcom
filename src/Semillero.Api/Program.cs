@@ -52,6 +52,10 @@ builder.Services.AddProblemDetails();
 // --- CORS: Angular dev server, configurable per environment ---
 var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:4200"];
+corsOrigins = corsOrigins
+    .Append("https://semillero-infelcom-dev-web.onrender.com")
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
