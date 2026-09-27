@@ -1,3 +1,5 @@
+import { archiveProject, createProject, getMyProjects } from '../api';
+
 export const renderAdminDashboard = (container: HTMLDivElement) => {
   let currentView = 'dashboard';
   let isModalOpen = false;
@@ -66,7 +68,7 @@ export const renderAdminDashboard = (container: HTMLDivElement) => {
                     <th>Acciones</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody id="my-projects-body">
                   <tr>
                     <td>
                       <div class="project-name-cell">
@@ -322,7 +324,7 @@ export const renderAdminDashboard = (container: HTMLDivElement) => {
           <div class="modal-body">
             <div class="form-group">
               <label>Nombre del Proyecto</label>
-              <input type="text" placeholder="Ej: Laboratorio de IA en VR" />
+              <input id="project-title" type="text" placeholder="Ej: Laboratorio de IA en VR" />
             </div>
             <div class="form-group" style="display: flex; gap: 1rem;">
               <div style="flex: 1;">
@@ -345,13 +347,14 @@ export const renderAdminDashboard = (container: HTMLDivElement) => {
             </div>
             <div class="form-group">
               <label>Repositorio GitHub</label>
-              <input type="url" placeholder="https://github.com/infelcom/..." />
+              <input id="project-github" type="url" placeholder="https://github.com/infelcom/..." />
             </div>
             <div class="form-group">
               <label>Descripción</label>
-              <textarea rows="3" placeholder="Breve descripción del proyecto..."></textarea>
+              <textarea id="project-description" rows="3" placeholder="Breve descripción del proyecto..."></textarea>
             </div>
           </div>
+          <p id="project-error" role="alert" style="color: #b42318; margin: 0 1rem 1rem;"></p>
           <div class="modal-footer">
             <button class="btn-outline" id="cancel-modal">Cancelar</button>
             <button class="btn-primary" id="save-modal">Guardar Proyecto</button>
@@ -359,6 +362,36 @@ export const renderAdminDashboard = (container: HTMLDivElement) => {
         </div>
       </div>
     `;
+
+    const loadProjects = async () => {
+      const body = container.querySelector<HTMLTableSectionElement>('#my-projects-body');
+      if (!body) return;
+
+      try {
+        const projects = await getMyProjects();
+        body.innerHTML = projects.length === 0
+          ? '<tr><td colspan="5">No tienes proyectos registrados.</td></tr>'
+          : projects.map(project => `
+              <tr>
+                <td>${project.publico.titulo}</td>
+                <td>${project.liderId}</td>
+                <td><span class="status-badge status-progress">${project.estadoEditorial}</span></td>
+                <td>${project.publico.estadoDesarrollo}</td>
+                <td><button class="btn-icon text-red" title="Archivar" data-archive="${project.publico.id}">Archivar</button></td>
+              </tr>
+            `).join('');
+
+        body.querySelectorAll<HTMLButtonElement>('[data-archive]').forEach(button => {
+          button.addEventListener('click', async () => {
+            button.disabled = true;
+            await archiveProject(Number(button.dataset.archive));
+            await loadProjects();
+          });
+        });
+      } catch {
+        body.innerHTML = '<tr><td colspan="5">Inicia sesión para cargar tus proyectos.</td></tr>';
+      }
+    };
 
     // Event Listeners for Nav
     container.querySelectorAll('.admin-nav-item[data-view]').forEach(item => {
@@ -383,10 +416,37 @@ export const renderAdminDashboard = (container: HTMLDivElement) => {
 
     container.querySelector('#close-modal')?.addEventListener('click', closeModal);
     container.querySelector('#cancel-modal')?.addEventListener('click', closeModal);
-    container.querySelector('#save-modal')?.addEventListener('click', closeModal);
+    container.querySelector('#save-modal')?.addEventListener('click', async () => {
+      const title = container.querySelector<HTMLInputElement>('#project-title')!.value.trim();
+      const description = container.querySelector<HTMLTextAreaElement>('#project-description')!.value.trim();
+      const error = container.querySelector<HTMLParagraphElement>('#project-error')!;
+
+      if (!title) {
+        error.textContent = 'El título del proyecto es obligatorio.';
+        return;
+      }
+
+      try {
+        await createProject({
+          titulo: title,
+          resumen: description || null,
+          descripcion: description || null,
+          fechaInicio: null,
+          fechaFin: null,
+          estadoDesarrollo: 'FORMULACION',
+          areaTematicaId: null
+        });
+        closeModal();
+        await loadProjects();
+      } catch (exception) {
+        error.textContent = exception instanceof Error ? exception.message : 'No fue posible crear el proyecto.';
+      }
+    });
     modal?.addEventListener('click', (e) => {
       if (e.target === modal) closeModal();
     });
+
+    if (currentView === 'dashboard') void loadProjects();
   };
 
   renderApp();

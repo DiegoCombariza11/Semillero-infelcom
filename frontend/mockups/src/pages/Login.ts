@@ -1,3 +1,5 @@
+import { login } from '../api';
+
 export const renderLogin = (container: HTMLDivElement) => {
   container.innerHTML = `
     <div class="login-page">
@@ -30,25 +32,40 @@ export const renderLogin = (container: HTMLDivElement) => {
           <form id="login-form">
             <div class="form-group">
               <label>Username / Email</label>
-              <input type="text" placeholder="admin@eduverse.ac" required />
+              <input id="login-email" type="email" placeholder="admin@eduverse.ac" required />
             </div>
             <div class="form-group">
               <label>Password</label>
-              <input type="password" placeholder="••••••••••••" required />
+              <input id="login-password" type="password" placeholder="••••••••••••" required />
               <a href="#" class="forgot-pwd">Forgot Password?</a>
             </div>
             <button type="submit" class="btn-primary-large">INGRESAR</button>
           </form>
+          <p id="login-error" role="alert" style="color: #b42318; margin-top: 1rem;"></p>
           <a href="#" class="contact-support">Contact Support</a>
         </div>
       </div>
     </div>
   `;
 
-  document.getElementById('login-form')?.addEventListener('submit', (e) => {
+  document.getElementById('login-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    // Simulate login success and redirect to admin
-    history.pushState(null, '', '/admin');
-    window.dispatchEvent(new Event('popstate'));
+    const form = e.currentTarget as HTMLFormElement;
+    const email = form.querySelector<HTMLInputElement>('#login-email')!.value;
+    const password = form.querySelector<HTMLInputElement>('#login-password')!.value;
+    const error = document.querySelector<HTMLParagraphElement>('#login-error')!;
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+
+    button.disabled = true;
+    error.textContent = '';
+    try {
+      const response = await login(email, password);
+      localStorage.setItem('semillero_token', response.token);
+      history.pushState(null, '', '/admin');
+      window.dispatchEvent(new Event('popstate'));
+    } catch (exception) {
+      error.textContent = exception instanceof Error ? exception.message : 'No fue posible iniciar sesión.';
+      button.disabled = false;
+    }
   });
 };

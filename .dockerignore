@@ -1,0 +1,9 @@
+.git
+.github
+**/bin/
+**/obj/
+artifacts/
+frontend/mockups/node_modules/
+frontend/mockups/dist/
+*.user
+*.suo

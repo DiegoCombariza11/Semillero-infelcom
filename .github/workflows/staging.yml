@@ -1,0 +1,45 @@
+name: Staging CI/CD
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Validate backend and frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build and test backend
+        run: dotnet test Semillero.slnx --configuration Release
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: npm
+          cache-dependency-path: frontend/mockups/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend/mockups
+        run: npm ci && npm run build
+
+  deploy:
+    name: Deploy staging on Render
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy hook
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_STAGING_HOOK || secrets.RENDER_STAGGIN_HOOK }}
+        run: |
+          test -n "$RENDER_HOOK"
+          curl --fail --silent --show-error -X POST "$RENDER_HOOK"

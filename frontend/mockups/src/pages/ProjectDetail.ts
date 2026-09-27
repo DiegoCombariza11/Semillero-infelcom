@@ -10,30 +10,34 @@ import { Associations } from '../components/Associations'
 import { Results, initResultsFilter } from '../components/Results'
 import { Footer } from '../components/Footer'
 import { projectMock } from '../data/project'
+import { getProject, toProjectViewModel } from '../api'
 
-export const renderProjectDetail = (container: HTMLDivElement) => {
+export const renderProjectDetail = async (container: HTMLDivElement) => {
+  const slug = new URLSearchParams(location.search).get('slug');
+  const project = slug ? toProjectViewModel(await getProject(slug)) : projectMock;
+
   container.innerHTML = `
     ${Header()}
     <main>
       ${Hero()}
       <div class="project-layout">
         <div class="main-content">
-          ${MainImage(projectMock)}
-          ${Description(projectMock)}
-          ${Gallery(projectMock)}
-          ${KeyLinks(projectMock)}
-          ${Results(projectMock)}
+          ${MainImage(project)}
+          ${Description(project)}
+          ${Gallery(project)}
+          ${KeyLinks(project)}
+          ${Results(project)}
         </div>
         <aside class="sidebar-content">
-          ${ProjectInfo(projectMock)}
-          ${Team(projectMock)}
-          ${Associations(projectMock)}
+          ${ProjectInfo(project)}
+          ${Team(project)}
+          ${Associations(project)}
         </aside>
       </div>
     </main>
     ${Footer()}
   `;
 
-  initLightbox(projectMock);
-  initResultsFilter(projectMock);
+  initLightbox(project);
+  initResultsFilter(project);
 };

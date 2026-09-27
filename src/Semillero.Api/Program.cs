@@ -18,9 +18,9 @@ using Semillero.Api.Modules.Proyectos;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// --- Base de datos: InMemory hoy (provisional para el MVP), Postgres cuando se conecte
-// la BD real. Un solo punto de cambio: Database:Provider=Postgres + ConnectionStrings:Default. ---
-var dbProvider = builder.Configuration["Database:Provider"] ?? "InMemory";
+// PostgreSQL is the deployment default; InMemory remains available for local demos.
+var dbProvider = builder.Configuration["Database:Provider"]
+    ?? (builder.Environment.IsDevelopment() ? "InMemory" : "Postgres");
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
     if (dbProvider == "Postgres")
@@ -157,7 +157,10 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    if (dbProvider != "Postgres") db.Database.EnsureCreated();
+    if (dbProvider == "Postgres")
+        db.Database.Migrate();
+    else
+        db.Database.EnsureCreated();
     Seed.Ejecutar(db);
 }
 

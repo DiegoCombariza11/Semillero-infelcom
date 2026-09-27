@@ -1,5 +1,6 @@
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
+import { listProjects } from '../api'
 
 export const renderHome = (container: HTMLDivElement) => {
   container.innerHTML = `
@@ -57,7 +58,7 @@ export const renderHome = (container: HTMLDivElement) => {
         </div>
 
         <!-- Grid de Proyectos -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 2rem;">
+        <div id="api-projects" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 2rem;">
           <!-- Card Proyecto 1 -->
           <a href="/proyecto" data-link style="text-decoration: none; color: inherit;">
             <div class="project-card" style="border: 1px solid var(--border); border-radius: 8px; overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; background: var(--uptc-white); box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
@@ -151,4 +152,28 @@ export const renderHome = (container: HTMLDivElement) => {
     </main>
     ${Footer()}
   `;
+
+  const projectsContainer = document.querySelector<HTMLDivElement>('#api-projects');
+  if (!projectsContainer) return;
+
+  listProjects()
+    .then(result => {
+      projectsContainer.innerHTML = result.items.length === 0
+        ? '<p>No hay proyectos publicados todavía.</p>'
+        : result.items.map(project => `
+            <a href="/proyecto?slug=${encodeURIComponent(project.slug)}" data-link style="text-decoration: none; color: inherit;">
+              <div class="project-card">
+                <div style="padding: 1.5rem;">
+                  <span class="status-badge status-progress">${project.estadoDesarrollo}</span>
+                  <h3>${project.titulo}</h3>
+                  <p>${project.resumen ?? ''}</p>
+                  <span style="color: var(--info); font-weight: 600;">Ver detalles →</span>
+                </div>
+              </div>
+            </a>
+          `).join('');
+    })
+    .catch(() => {
+      projectsContainer.innerHTML = '<p>No fue posible cargar los proyectos desde la API.</p>';
+    });
 };
