@@ -2,28 +2,21 @@
 
 ## Servicios
 
-Crear estos tres servicios por entorno:
+Crear estos tres servicios para el único entorno administrado en Render:
 
-1. PostgreSQL administrado de Render, separado para staging y producción.
+1. PostgreSQL administrado de Render para staging.
 2. Web Service para la API, usando Docker.
 3. Static Site para `frontend/mockups`.
 
-### Staging
+### Dev / staging
 
-- Nombre: `Semillero-infelcom-Dev`
+- Nombre API: `Semillero-infelcom-Dev`
 - Rama: `dev`
 - Base recomendada: `Semillero-infelcom-Dev-db`
+- Frontend: `Semillero-infelcom-Dev-web`
 - Hook: `RENDER_STAGING_HOOK`
 
-### Producción
-
-- Nombre: `Semillero-infelcom-prod`
-- Rama: `main`
-- Base recomendada: `Semillero-infelcom-prod-db`
-- Hook: `RENDER_PRODUCTION_HOOK`
-
-Cada entorno debe tener una cadena de conexión, clave JWT y URL CORS diferentes.
-Nunca compartas la base de datos ni el secreto JWT entre staging y producción.
+Producción no se administrará ni desplegará en Render en este proyecto.
 
 ## API
 
@@ -68,9 +61,7 @@ RENDER_STAGING_HOOK
 ```
 
 El workflow `.github/workflows/staging.yml` ejecuta validaciones de .NET y Vite en cada
-push a `dev`, y después llama al hook. El workflow
-`.github/workflows/production.yml` hace lo mismo desde `main` y usa el entorno protegido
-`production` de GitHub.
+push a `dev`, y después llama al hook de staging.
 
 Un Deploy Hook controla un solo servicio. Si la API y el Static Site son servicios
 separados, configura auto-deploy en el Static Site o crea un segundo hook para ese
@@ -86,6 +77,25 @@ Configura en Render el rewrite SPA:
 ```
 
 Esto permite acceder directamente a `/login`, `/admin` y `/proyecto`.
+
+## Variables de Dev en Render
+
+Configura en `Semillero-infelcom-Dev`:
+
+```text
+ASPNETCORE_ENVIRONMENT=Production
+Database__Provider=Postgres
+ConnectionStrings__Default=<cadena de PostgreSQL de Dev>
+Jwt__Key=<secreto de Dev>
+Jwt__Issuer=semillero-vrxr
+Cors__AllowedOrigins__0=<URL pública de Semillero-infelcom-Dev-web>
+```
+
+Configura en `Semillero-infelcom-Dev-web`:
+
+```text
+VITE_API_BASE_URL=https://semillero-infelcom-dev.onrender.com/api/v1
+```
 
 ## PostgreSQL local
 
