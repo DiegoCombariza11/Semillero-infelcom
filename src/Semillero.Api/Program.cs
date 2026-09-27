@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Npgsql;
 using Semillero.Api.Common.Audit;
 using Semillero.Api.Common.Auth;
 using Semillero.Api.Common.Errors;
@@ -21,10 +22,12 @@ var builder = WebApplication.CreateBuilder(args);
 // PostgreSQL is the deployment default; InMemory remains available for local demos.
 var dbProvider = builder.Configuration["Database:Provider"]
     ?? (builder.Environment.IsDevelopment() ? "InMemory" : "Postgres");
+var connectionString = NormalizePostgresConnectionString(
+    builder.Configuration.GetConnectionString("Default"));
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
     if (dbProvider == "Postgres")
-        options.UseNpgsql(builder.Configuration.GetConnectionString("Default"));
+        options.UseNpgsql(connectionString);
     else
         options.UseInMemoryDatabase("semillero");
 });
@@ -153,6 +156,31 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+
+string? NormalizePostgresConnectionString(string? value)
+{
+    if (string.IsNullOrWhiteSpace(value)
+        || (!value.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+            && !value.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)))
+        return value;
+
+    var uri = new Uri(value);
+    var credentials = uri.UserInfo.Split(':', 2);
+    if (credentials.Length != 2)
+        throw new InvalidOperationException("La URL de PostgreSQL debe incluir usuario y contraseña.");
+
+    var connection = new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = uri.AbsolutePath.Trim('/'),
+        Username = Uri.UnescapeDataString(credentials[0]),
+        Password = Uri.UnescapeDataString(credentials[1]),
+        SslMode = SslMode.Require
+    };
+
+    return connection.ConnectionString;
+}
 
 using (var scope = app.Services.CreateScope())
 {
