@@ -39,7 +39,7 @@ export interface Project {
   id: string;
   title: string;
   code: string;
-  status: string;
+  status: 'CREADO' | 'EN_PROGRESO' | 'PUBLICADO' | 'EN_PAUSA' | 'COMPLETADO' | string;
   description: string;
   startDate: string;
   endDate: string;
