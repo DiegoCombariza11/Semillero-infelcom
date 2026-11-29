@@ -16,6 +16,7 @@ export const Header = (): string => {
             <li><a href="/#nosotros">Nosotros</a></li>
             <li><a href="/#catalogo">Proyectos</a></li>
             <li><a href="/#investigadores">Investigadores</a></li>
+            <li><a href="/#equipo-desarrollo">Equipo</a></li>
             <li><a href="/#publicaciones">Publicaciones</a></li>
             <li><a href="/#contacto">Contacto</a></li>
           </ul>

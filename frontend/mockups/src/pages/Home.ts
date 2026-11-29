@@ -1,5 +1,6 @@
 import { Header, initHeader } from '../components/Header'
 import { Footer } from '../components/Footer'
+import { DevelopmentTeam } from '../components/DevelopmentTeam'
 import { listCatalog, listMembers, listProjects, type ApiProject, type CatalogItem } from '../api'
 import { DEVELOPMENT_STATUS, PLACEHOLDER_COVER, escapeHtml, safeUrl } from '../utils'
 
@@ -101,6 +102,8 @@ export const renderHome = (container: HTMLDivElement) => {
           <div id="members" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem;"></div>
         </div>
       </section>
+
+      ${DevelopmentTeam()}
 
       <!-- Publicaciones y Transferencia -->
       <section id="publicaciones" style="padding: 4rem 2rem; background: var(--uptc-white);">
