@@ -1,8 +1,39 @@
-import { Header } from '../components/Header'
+import { Header, initHeader } from '../components/Header'
 import { Footer } from '../components/Footer'
-import { listProjects } from '../api'
+import { listCatalog, listMembers, listProjects, type ApiProject, type CatalogItem } from '../api'
+import { DEVELOPMENT_STATUS, PLACEHOLDER_COVER, escapeHtml, safeUrl } from '../utils'
+
+const VINCULACION: Record<string, string> = {
+  DOCENTE: 'Docente',
+  ESTUDIANTE_PREGRADO: 'Estudiante de pregrado',
+  ESTUDIANTE_POSGRADO: 'Estudiante de posgrado',
+  EGRESADO: 'Egresado'
+};
+
+export const projectCard = (project: ApiProject): string => `
+  <a href="/proyecto?slug=${encodeURIComponent(project.slug)}" data-link class="catalog-card">
+    <div class="catalog-card-media">
+      <img src="${escapeHtml(safeUrl(project.imagenPortadaUrl) || PLACEHOLDER_COVER)}" alt="${escapeHtml(project.titulo)}" loading="lazy" />
+      ${project.destacado ? '<span class="catalog-card-flag">Destacado</span>' : ''}
+    </div>
+    <div class="catalog-card-body">
+      <div class="catalog-card-tags">
+        ${project.tiposRealidad.map(tipo => `<span class="tag tag-gold">${escapeHtml(tipo)}</span>`).join('')}
+        <span class="tag">${escapeHtml(DEVELOPMENT_STATUS[project.estadoDesarrollo] ?? project.estadoDesarrollo)}</span>
+      </div>
+      <h3>${escapeHtml(project.titulo)}</h3>
+      <p>${escapeHtml(project.resumen ?? '')}</p>
+      ${project.dispositivos.length ? `<p class="catalog-card-devices">${escapeHtml([...project.motores, ...project.dispositivos].join(' · '))}</p>` : ''}
+      <span class="catalog-card-link">Ver proyecto &rarr;</span>
+    </div>
+  </a>
+`;
+
+const options = (items: CatalogItem[]) =>
+  items.map(item => `<option value="${item.id}">${escapeHtml(item.nombre)}</option>`).join('');
 
 export const renderHome = (container: HTMLDivElement) => {
+  document.title = 'Semillero VR/XR | INFELCOM - UPTC';
   container.innerHTML = `
     ${Header()}
     <main>
@@ -18,6 +49,7 @@ export const renderHome = (container: HTMLDivElement) => {
           </p>
           <br/>
           <a href="#catalogo" class="btn-primary" style="background: var(--uptc-gold); color: var(--uptc-black); padding: 0.8rem 1.5rem; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;">Explorar Proyectos</a>
+          <div class="hero-stats" id="hero-stats" aria-live="polite"></div>
         </div>
       </section>
 
@@ -45,45 +77,20 @@ export const renderHome = (container: HTMLDivElement) => {
       <section id="catalogo" style="padding: 4rem 2rem; background: var(--uptc-white); max-width: 1200px; margin: 0 auto;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
           <h2 style="font-size: 2.5rem; color: var(--uptc-black);">Catálogo de Proyectos</h2>
-          <div class="filtros" style="display: flex; gap: 1rem;">
-            <input type="text" placeholder="Buscar proyecto..." style="padding: 0.6rem; border: 1px solid var(--border); border-radius: 4px; outline: none; width: 200px;" />
-            <select style="padding: 0.6rem; border: 1px solid var(--border); border-radius: 4px; outline: none; background: white;">
-              <option value="todos">Todas las categorías</option>
-              <option value="vr">Realidad Virtual (VR)</option>
-              <option value="ar">Realidad Aumentada (AR)</option>
-              <option value="mr">Realidad Mixta (MR)</option>
-              <option value="3d">Modelado 3D</option>
+          <form class="filtros" id="catalog-filters" role="search">
+            <input type="search" name="q" placeholder="Buscar proyecto..." aria-label="Buscar proyecto" />
+            <select name="tipoRealidad" aria-label="Tipo de realidad"><option value="">Todos los tipos</option></select>
+            <select name="area" aria-label="Área temática"><option value="">Todas las áreas</option></select>
+            <select name="estadoDesarrollo" aria-label="Estado">
+              <option value="">Cualquier estado</option>
+              ${Object.entries(DEVELOPMENT_STATUS).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
             </select>
-          </div>
+          </form>
         </div>
 
         <!-- Grid de Proyectos -->
-        <div id="api-projects" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 2rem;">
-          <!-- Card Proyecto 1 -->
-          <a href="/proyecto" data-link style="text-decoration: none; color: inherit;">
-            <div class="project-card" style="border: 1px solid var(--border); border-radius: 8px; overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; background: var(--uptc-white); box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
-              <img src="https://images.unsplash.com/photo-1593508512255-86ab42a8e620?auto=format&fit=crop&w=600&q=80" alt="VR Project" style="width: 100%; height: 220px; object-fit: cover;" />
-              <div style="padding: 1.5rem;">
-                <span style="background: rgba(244,196,0,0.2); color: var(--uptc-gold-dark); padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">VR</span>
-                <h3 style="margin: 0.8rem 0; color: var(--uptc-dark);">Simulador Quirúrgico Inmersivo</h3>
-                <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 1rem;">Entrenamiento médico en entornos de realidad virtual para estudiantes de medicina de la UPTC.</p>
-                <span style="color: var(--info); font-weight: 600; font-size: 0.9rem;">Ver código y detalles &rarr;</span>
-              </div>
-            </div>
-          </a>
-
-          <!-- Card Proyecto 2 -->
-          <a href="/proyecto" data-link style="text-decoration: none; color: inherit;">
-            <div class="project-card" style="border: 1px solid var(--border); border-radius: 8px; overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; background: var(--uptc-white); box-shadow: 0 2px 4px rgba(0,0,0,0.04);">
-              <img src="https://images.unsplash.com/photo-1617802690992-15d93263d3a9?auto=format&fit=crop&w=600&q=80" alt="AR Project" style="width: 100%; height: 220px; object-fit: cover;" />
-              <div style="padding: 1.5rem;">
-                <span style="background: rgba(37,99,235,0.1); color: var(--info); padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">AR</span>
-                <h3 style="margin: 0.8rem 0; color: var(--uptc-dark);">Museo Interactivo UPTC</h3>
-                <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 1rem;">Aplicación móvil de Realidad Aumentada para la visualización de piezas históricas arqueológicas.</p>
-                <span style="color: var(--info); font-weight: 600; font-size: 0.9rem;">Ver código y detalles &rarr;</span>
-              </div>
-            </div>
-          </a>
+        <div id="api-projects" class="catalog-grid" aria-live="polite">
+          ${'<div class="catalog-card catalog-card-skeleton"></div>'.repeat(3)}
         </div>
       </section>
 
@@ -91,26 +98,7 @@ export const renderHome = (container: HTMLDivElement) => {
       <section id="investigadores" style="padding: 4rem 2rem; background: var(--gray-50);">
         <div style="max-width: 1200px; margin: 0 auto; text-align: center;">
           <h2 style="font-size: 2.5rem; color: var(--uptc-black); margin-bottom: 2rem;">Nuestro Equipo de Investigadores</h2>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem;">
-            <!-- Miembro 1 -->
-            <div style="background: var(--uptc-white); padding: 2rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); text-align: center;">
-              <img src="https://i.pravatar.cc/150?img=11" alt="Investigador" style="width: 100px; height: 100px; border-radius: 50%; margin-bottom: 1rem; border: 3px solid var(--uptc-gold);" />
-              <h4 style="color: var(--uptc-dark); margin-bottom: 0.2rem;">Dr. Carlos Pérez</h4>
-              <p style="color: var(--uptc-gold-dark); font-size: 0.9rem; font-weight: bold;">Docente Coordinador</p>
-            </div>
-            <!-- Miembro 2 -->
-            <div style="background: var(--uptc-white); padding: 2rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); text-align: center;">
-              <img src="https://i.pravatar.cc/150?img=5" alt="Investigador" style="width: 100px; height: 100px; border-radius: 50%; margin-bottom: 1rem; border: 3px solid var(--border);" />
-              <h4 style="color: var(--uptc-dark); margin-bottom: 0.2rem;">Ing. Laura Gómez</h4>
-              <p style="color: var(--text-secondary); font-size: 0.9rem;">Investigadora VR</p>
-            </div>
-            <!-- Miembro 3 -->
-            <div style="background: var(--uptc-white); padding: 2rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); text-align: center;">
-              <img src="https://i.pravatar.cc/150?img=12" alt="Estudiante" style="width: 100px; height: 100px; border-radius: 50%; margin-bottom: 1rem; border: 3px solid var(--border);" />
-              <h4 style="color: var(--uptc-dark); margin-bottom: 0.2rem;">Daniel Silva</h4>
-              <p style="color: var(--text-secondary); font-size: 0.9rem;">Integrante del Semillero</p>
-            </div>
-          </div>
+          <div id="members" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem;"></div>
         </div>
       </section>
 
@@ -141,11 +129,11 @@ export const renderHome = (container: HTMLDivElement) => {
         <div style="max-width: 600px; margin: 0 auto;">
           <h2 style="font-size: 2.5rem; color: var(--uptc-gold); margin-bottom: 1.5rem;">Contacto</h2>
           <p style="margin-bottom: 2rem; opacity: 0.9;">¿Tienes dudas o te interesa unirte al semillero de VR/XR? Escríbenos y con gusto te responderemos.</p>
-          <form style="display: flex; flex-direction: column; gap: 1rem; text-align: left;">
-            <input type="text" placeholder="Nombre completo" style="padding: 0.8rem; border-radius: 4px; border: none; outline: none; background: rgba(255,255,255,0.1); color: white;" />
-            <input type="email" placeholder="Correo electrónico institucional" style="padding: 0.8rem; border-radius: 4px; border: none; outline: none; background: rgba(255,255,255,0.1); color: white;" />
-            <textarea rows="4" placeholder="Mensaje..." style="padding: 0.8rem; border-radius: 4px; border: none; outline: none; background: rgba(255,255,255,0.1); color: white; resize: vertical;"></textarea>
-            <button type="button" style="background: var(--uptc-gold); color: var(--uptc-black); padding: 0.8rem; border-radius: 4px; font-weight: bold; font-size: 1rem; margin-top: 0.5rem;">Enviar Mensaje</button>
+          <form id="contact-form" class="contact-form" style="display: flex; flex-direction: column; gap: 1rem; text-align: left;">
+            <input name="nombre" type="text" placeholder="Nombre completo" required aria-label="Nombre completo" />
+            <input name="correo" type="email" placeholder="Correo electrónico institucional" required aria-label="Correo electrónico" />
+            <textarea name="mensaje" rows="4" placeholder="Mensaje..." required aria-label="Mensaje"></textarea>
+            <button type="submit" style="background: var(--uptc-gold); color: var(--uptc-black); padding: 0.8rem; border-radius: 4px; font-weight: bold; font-size: 1rem; margin-top: 0.5rem;">Enviar Mensaje</button>
           </form>
         </div>
       </section>
@@ -153,27 +141,96 @@ export const renderHome = (container: HTMLDivElement) => {
     ${Footer()}
   `;
 
-  const projectsContainer = document.querySelector<HTMLDivElement>('#api-projects');
-  if (!projectsContainer) return;
+  initHeader();
+  initCatalog();
+  initMembers();
+  initContactForm();
 
-  listProjects()
-    .then(result => {
-      projectsContainer.innerHTML = result.items.length === 0
-        ? '<p>No hay proyectos publicados todavía.</p>'
-        : result.items.map(project => `
-            <a href="/proyecto?slug=${encodeURIComponent(project.slug)}" data-link style="text-decoration: none; color: inherit;">
-              <div class="project-card">
-                <div style="padding: 1.5rem;">
-                  <span class="status-badge status-progress">${project.estadoDesarrollo}</span>
-                  <h3>${project.titulo}</h3>
-                  <p>${project.resumen ?? ''}</p>
-                  <span style="color: var(--info); font-weight: 600;">Ver detalles →</span>
-                </div>
-              </div>
-            </a>
-          `).join('');
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+};
+
+const initCatalog = () => {
+  const grid = document.querySelector<HTMLDivElement>('#api-projects');
+  const form = document.querySelector<HTMLFormElement>('#catalog-filters');
+  const stats = document.querySelector<HTMLDivElement>('#hero-stats');
+  if (!grid || !form) return;
+
+  let requestId = 0;
+  const load = async () => {
+    const current = ++requestId;
+    const data = new FormData(form);
+    const params = Object.fromEntries([...data.entries()].map(([key, value]) => [key, String(value).trim()]));
+    try {
+      const result = await listProjects({ ...params, pageSize: 50 });
+      if (current !== requestId) return;
+      grid.innerHTML = result.items.length === 0
+        ? '<p class="catalog-empty">No hay proyectos que coincidan con la búsqueda.</p>'
+        : result.items.map(projectCard).join('');
+    } catch (error) {
+      if (current !== requestId) return;
+      grid.innerHTML = `<p class="catalog-empty">${escapeHtml((error as Error).message || 'No fue posible cargar los proyectos desde la API.')}</p>`;
+    }
+  };
+
+  let debounce: number | undefined;
+  form.addEventListener('input', event => {
+    window.clearTimeout(debounce);
+    debounce = window.setTimeout(load, (event.target as HTMLElement).tagName === 'INPUT' ? 300 : 0);
+  });
+  form.addEventListener('submit', event => { event.preventDefault(); void load(); });
+
+  Promise.all([listCatalog('tipos-realidad'), listCatalog('areas')])
+    .then(([tipos, areas]) => {
+      form.querySelector('select[name="tipoRealidad"]')!.insertAdjacentHTML('beforeend', options(tipos));
+      form.querySelector('select[name="area"]')!.insertAdjacentHTML('beforeend', options(areas));
     })
-    .catch(() => {
-      projectsContainer.innerHTML = '<p>No fue posible cargar los proyectos desde la API.</p>';
-    });
+    .catch(() => { /* los filtros por catálogo quedan sin opciones si el API no responde */ });
+
+  void load();
+  listProjects({ pageSize: 100 })
+    .then(result => {
+      if (!stats) return;
+      const devices = new Set(result.items.flatMap(p => p.dispositivos));
+      const finished = result.items.filter(p => p.estadoDesarrollo === 'FINALIZADO').length;
+      stats.innerHTML = `
+        <div><strong>${result.total}</strong><span>proyectos publicados</span></div>
+        <div><strong>${finished}</strong><span>experiencias finalizadas</span></div>
+        <div><strong>${devices.size}</strong><span>dispositivos soportados</span></div>`;
+    })
+    .catch(() => { /* sin estadísticas si el API no responde */ });
+};
+
+const initMembers = () => {
+  const target = document.querySelector<HTMLDivElement>('#members');
+  if (!target) return;
+  listMembers()
+    .then(result => {
+      target.innerHTML = result.items.length === 0
+        ? '<p>Pronto publicaremos a nuestro equipo.</p>'
+        : result.items.map(member => {
+            const photo = safeUrl(member.foto);
+            const isTeacher = member.tipoVinculacion === 'DOCENTE';
+            return `
+            <div class="member-card">
+              ${photo
+                ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(member.nombres)}" class="member-photo" />`
+                : `<div class="member-photo member-initials" aria-hidden="true">${escapeHtml(member.nombres.charAt(0) + member.apellidos.charAt(0))}</div>`}
+              <h4>${escapeHtml(`${member.nombres} ${member.apellidos}`)}</h4>
+              <p class="${isTeacher ? 'member-role-lead' : ''}">${escapeHtml(VINCULACION[member.tipoVinculacion] ?? member.tipoVinculacion)}</p>
+              ${member.programaAcademico ? `<p class="member-program">${escapeHtml(member.programaAcademico)}</p>` : ''}
+            </div>`;
+          }).join('');
+    })
+    .catch(() => { target.innerHTML = '<p>No fue posible cargar el equipo.</p>'; });
+};
+
+const initContactForm = () => {
+  const form = document.querySelector<HTMLFormElement>('#contact-form');
+  form?.addEventListener('submit', event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const subject = encodeURIComponent(`Contacto Semillero VR/XR - ${data.get('nombre')}`);
+    const body = encodeURIComponent(`${data.get('mensaje')}\n\n${data.get('nombre')} <${data.get('correo')}>`);
+    window.location.href = `mailto:infelcom@uptc.edu.co?subject=${subject}&body=${body}`;
+  });
 };

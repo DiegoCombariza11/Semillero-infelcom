@@ -48,7 +48,13 @@ La API siembra estos datos cada vez que arranca (`Data/Seed.cs`):
 | `ana.gomez@uptc.edu.co` | `Semillero2026!` | ACTIVO | Semillerista (Modeladora 3D en Museo VR) |
 | `egresado@uptc.edu.co` | `Semillero2026!` | EGRESADO | — (para probar CA-01) |
 
-Proyectos publicados: **Museo VR** (Unity, Meta Quest 3, área Patrimonio, con Ana en el
+Proyectos reales del semillero (publicados, en este orden del catálogo, con portada,
+galería y manual PDF tomados de `docs/proyectos/`): **Mosasaurus VR-UPTC**, **Dinosaur
+Island VR**, **SPACEAPP VR-UPTC** y **Analítica de Datos VR-UPTC** (todos VR + Unity +
+Meta Quest). Los carga `Data/ProyectosSemillero.cs`, que también corre sobre bases ya
+existentes y no duplica nada.
+
+Proyectos de demostración del SRS: **Museo VR** (Unity, Meta Quest 3, área Patrimonio, con Ana en el
 equipo), **Anatomía AR** (Unity, Android ARCore, área Salud), **Ciudad XR** (Unreal,
 Meta Quest 3, área Industria). Además **Laboratorio Químico AR** en BORRADOR sin
 dispositivo objetivo (para CA-06), liderado por Ana.
@@ -129,7 +135,9 @@ confírmalo en la respuesta — el orden puede variar).
 
 ```
 GET {{baseUrl}}/proyectos?motor=5&dispositivo=9
-→ 200, items: solo "Museo VR" (el único con Unity + Meta Quest 3)
+→ 200, items: los 4 proyectos reales del semillero + "Museo VR" (todos Unity + Meta Quest 3).
+  Quedan fuera "Anatomía AR" (Unity pero ARCore) y "Ciudad XR" (Quest 3 pero Unreal):
+  el AND entre filtros se cumple.
 ```
 
 ### Paso 6 — CA-02: URL de GitHub inválida
@@ -326,7 +334,7 @@ GET {{baseUrl}}/guias/licenciamiento-codigo-abierto
 | GET | `/proyectos` | — | Catálogo público filtrable |
 | GET | `/proyectos/{slug}` | — | Ficha pública (PUBLICADO o ARCHIVADO) |
 | POST | `/proyectos` | Bearer | Crea (el creador queda como líder) |
-| PUT | `/proyectos/{id}` | Bearer | Líder/colaborador/Coordinador |
+| PUT | `/proyectos/{id}` | Bearer | Líder/colaborador/Coordinador. Campos opcionales: `imagenPortadaUrl`, `urlManual`, `publicoObjetivo`, `caracteristicas` (una por línea) y `galeria` ([{url, descripcion}] en orden; si se omite no se toca) |
 | PUT | `/proyectos/{id}/equipo` | Bearer | Reemplaza el equipo |
 | POST | `/proyectos/{id}/enviar-revision` | Bearer | Valida ficha técnica |
 | POST | `/proyectos/{id}/archivar` \| `/desarchivar` | Bearer | Líder/Coordinador |
@@ -335,6 +343,11 @@ GET {{baseUrl}}/guias/licenciamiento-codigo-abierto
 | GET | `/me/proyectos` | Bearer | Los propios, cualquier estado |
 | GET | `/admin/moderacion/proyectos` | Coordinador | Bandeja EN_REVISION |
 | GET | `/admin/proyectos/{id}` | Coordinador | Cualquier estado |
+| GET | `/admin/proyectos` | Coordinador | Todos los proyectos (`?estado=`), en orden de catálogo |
+| PUT | `/admin/proyectos/{id}/presentacion` | Coordinador | `{ destacado, orden }` — posición en el catálogo |
+| POST | `/admin/proyectos/{id}/publicar` | Coordinador | Envía a revisión + aprueba (o desarchiva) en un paso |
+| DELETE | `/admin/proyectos/{id}` | Coordinador | Borrado lógico |
+| POST | `/media` | Bearer | `multipart/form-data`, campo `archivo`: JPG/PNG/WEBP ≤ 5 MB o PDF ≤ 25 MB. Devuelve `{ url: "/uploads/..." }` |
 | POST | `/postulaciones` | — | Rate limit: 5/10min/IP |
 | GET | `/admin/postulaciones` | Coordinador | `?estado=` |
 | PATCH | `/admin/postulaciones/{id}/estado` | Coordinador | |

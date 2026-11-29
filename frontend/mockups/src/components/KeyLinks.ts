@@ -1,4 +1,5 @@
 import type { Project } from '../types/project';
+import { escapeHtml } from '../utils';
 
 const getIcon = (icon: string) => {
   switch (icon) {
@@ -17,13 +18,13 @@ export const KeyLinks = (project: Project): string => {
   if (!project.links || project.links.length === 0) return '';
 
   const linksHtml = project.links.map(link => `
-    <a href="${link.url}" class="key-link-card">
+    <a href="${escapeHtml(link.url)}" class="key-link-card" target="_blank" rel="noopener noreferrer">
       <div class="key-link-icon-container">
         ${getIcon(link.icon)}
       </div>
       <div class="key-link-content">
-        <span class="key-link-label">${link.icon === 'github' ? 'GitHub' : link.icon === 'demo' ? 'Demo en línea' : 'Documentación'}</span>
-        <span class="key-link-sub">${link.label}</span>
+        <span class="key-link-label">${escapeHtml(link.label)}</span>
+        <span class="key-link-sub">${escapeHtml(link.description)}</span>
       </div>
       <div class="key-link-arrow">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
@@ -35,7 +36,7 @@ export const KeyLinks = (project: Project): string => {
     <section class="project-key-links animate-fade-up">
       <h2 class="section-title">
         <span class="title-indicator"></span>
-        Enlaces Clave
+        Recursos
       </h2>
       <div class="key-links-grid">
         ${linksHtml}

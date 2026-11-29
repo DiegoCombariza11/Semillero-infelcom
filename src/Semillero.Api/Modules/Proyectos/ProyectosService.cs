@@ -25,9 +25,13 @@ public class ProyectosService(AppDbContext db, AuditService audit)
         if (estadoDesarrollo is not null) query = query.Where(p => p.EstadoDesarrollo == estadoDesarrollo);
         if (areaTematicaId is not null) query = query.Where(p => p.AreaTematicaId == areaTematicaId);
         if (miembroId is not null) query = query.Where(p => db.ProyectoMiembros.Any(pm => pm.ProyectoId == p.Id && pm.MiembroId == miembroId) || p.LiderId == miembroId);
-        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(p => p.Titulo.Contains(q) || (p.Resumen != null && p.Resumen.Contains(q)));
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var termino = q.Trim().ToLower();
+            query = query.Where(p => p.Titulo.ToLower().Contains(termino) || (p.Resumen != null && p.Resumen.ToLower().Contains(termino)));
+        }
 
-        var ids = await query.OrderByDescending(p => p.Destacado).ThenBy(p => p.Titulo)
+        var ids = await query.OrderBy(p => p.Orden).ThenByDescending(p => p.Destacado).ThenBy(p => p.Titulo)
             .Select(p => p.Id).ToPagedResultAsync(page, pageSize);
 
         var items = new List<ProyectoPublicoDto>();
@@ -46,7 +50,31 @@ public class ProyectosService(AppDbContext db, AuditService audit)
     public async Task<ProyectoAdminDto> ObtenerAdminAsync(int id)
     {
         var p = await db.Proyectos.FindAsync(id) ?? throw new NotFoundException("Proyecto no encontrado.");
-        return new ProyectoAdminDto(await ArmarDtoAsync(id), p.EstadoEditorial, p.LiderId, p.ComentarioRechazo, p.SoloLectura);
+        var catalogo = await (
+            from pc in db.ProyectoCatalogos
+            join c in db.CatalogoItems on pc.CatalogoItemId equals c.Id
+            where pc.ProyectoId == id
+            select new { c.Id, c.Tipo }).ToListAsync();
+        var lider = await db.Miembros.IgnoreQueryFilters().Where(m => m.Id == p.LiderId)
+            .Select(m => m.Nombres + " " + m.Apellidos).FirstOrDefaultAsync();
+
+        return new ProyectoAdminDto(await ArmarDtoAsync(id), p.EstadoEditorial, p.LiderId, p.ComentarioRechazo, p.SoloLectura,
+            p.AreaTematicaId,
+            catalogo.Where(c => c.Tipo == TipoCatalogo.TIPO_REALIDAD).Select(c => c.Id).ToList(),
+            catalogo.Where(c => c.Tipo == TipoCatalogo.MOTOR).Select(c => c.Id).ToList(),
+            catalogo.Where(c => c.Tipo == TipoCatalogo.DISPOSITIVO).Select(c => c.Id).ToList(),
+            lider);
+    }
+
+    /// <summary>Vista de administración: todos los proyectos no eliminados, en el orden del catálogo.</summary>
+    public async Task<List<ProyectoAdminDto>> ListarTodosAdminAsync(EstadoEditorial? estado)
+    {
+        var query = db.Proyectos.AsQueryable();
+        if (estado is not null) query = query.Where(p => p.EstadoEditorial == estado);
+        var ids = await query.OrderBy(p => p.Orden).ThenBy(p => p.Titulo).Select(p => p.Id).ToListAsync();
+        var result = new List<ProyectoAdminDto>();
+        foreach (var id in ids) result.Add(await ObtenerAdminAsync(id));
+        return result;
     }
 
     public async Task<List<ProyectoAdminDto>> ListarMisProyectosAsync(int miembroId, EstadoEditorial? estado)
@@ -55,7 +83,7 @@ public class ProyectosService(AppDbContext db, AuditService audit)
             p.LiderId == miembroId || db.ProyectoMiembros.Any(pm => pm.ProyectoId == p.Id && pm.MiembroId == miembroId));
         if (estado is not null) query = query.Where(p => p.EstadoEditorial == estado);
 
-        var ids = await query.Select(p => p.Id).ToListAsync();
+        var ids = await query.OrderBy(p => p.Orden).ThenBy(p => p.Titulo).Select(p => p.Id).ToListAsync();
         var result = new List<ProyectoAdminDto>();
         foreach (var id in ids) result.Add(await ObtenerAdminAsync(id));
         return result;
@@ -84,24 +112,32 @@ public class ProyectosService(AppDbContext db, AuditService audit)
             select new MiembroEquipoDto(m.Id, m.Nombres + " " + m.Apellidos, rt.Nombre)
         ).ToListAsync();
 
+        var galeria = await db.ProyectoImagenes.Where(i => i.ProyectoId == proyectoId).OrderBy(i => i.Orden)
+            .Select(i => new ImagenDto(i.Id, i.Url, i.Descripcion)).ToListAsync();
+        var caracteristicas = (p.Caracteristicas ?? "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
         return new ProyectoPublicoDto(
             p.Id, p.Titulo, p.Slug, p.Resumen, p.Descripcion, p.EstadoDesarrollo, p.UrlGithub, p.Destacado, area,
             catalogoItems.Where(c => c.Tipo == TipoCatalogo.TIPO_REALIDAD).Select(c => c.Nombre).ToList(),
             catalogoItems.Where(c => c.Tipo == TipoCatalogo.MOTOR).Select(c => c.Nombre).ToList(),
             catalogoItems.Where(c => c.Tipo == TipoCatalogo.DISPOSITIVO).Select(c => c.Nombre).ToList(),
-            equipo, p.EstadoEditorial == EstadoEditorial.ARCHIVADO);
+            equipo, p.EstadoEditorial == EstadoEditorial.ARCHIVADO,
+            p.FechaInicio, p.FechaFin, p.ImagenPortadaUrl, p.UrlManual, p.PublicoObjetivo, caracteristicas, p.Orden, galeria);
     }
 
     // ---------- Escrituras ----------
 
     public async Task<ProyectoAdminDto> CrearAsync(int liderId, CrearProyectoRequest request)
     {
+        ValidarTitulo(request.Titulo);
         var slug = await SlugUnicoAsync(request.Titulo);
+        var siguienteOrden = (await db.Proyectos.IgnoreQueryFilters().MaxAsync(x => (int?)x.Orden) ?? 0) + 1;
         var p = new Proyecto
         {
             Titulo = request.Titulo, Slug = slug, Resumen = request.Resumen, Descripcion = request.Descripcion,
             FechaInicio = request.FechaInicio, FechaFin = request.FechaFin, EstadoDesarrollo = request.EstadoDesarrollo,
-            AreaTematicaId = request.AreaTematicaId, LiderId = liderId
+            AreaTematicaId = request.AreaTematicaId, LiderId = liderId, Orden = siguienteOrden
         };
         db.Proyectos.Add(p);
         await db.SaveChangesAsync();
@@ -113,8 +149,14 @@ public class ProyectosService(AppDbContext db, AuditService audit)
     {
         var p = await CargarConPermisoDeEdicionAsync(id, miembroActualId, esCoordinador);
 
+        ValidarTitulo(request.Titulo);
         if (!string.IsNullOrWhiteSpace(request.UrlGithub) && !GithubUrlRule.EsValida(request.UrlGithub))
             throw new DomainException("urlGithub", GithubUrlRule.MensajeError);
+        ValidarMedia("imagenPortadaUrl", request.ImagenPortadaUrl);
+        ValidarMedia("urlManual", request.UrlManual);
+        foreach (var img in request.Galeria ?? []) ValidarMedia("galeria", img.Url);
+        if (request.FechaInicio is not null && request.FechaFin is not null && request.FechaFin < request.FechaInicio)
+            throw new DomainException("fechaFin", "La fecha de finalización no puede ser anterior a la de inicio.");
 
         var eraPublicado = p.EstadoEditorial == EstadoEditorial.PUBLICADO;
         var githubAnterior = p.UrlGithub;
@@ -126,8 +168,21 @@ public class ProyectosService(AppDbContext db, AuditService audit)
         p.FechaFin = request.FechaFin;
         p.EstadoDesarrollo = request.EstadoDesarrollo;
         p.AreaTematicaId = request.AreaTematicaId;
-        p.UrlGithub = request.UrlGithub;
+        p.UrlGithub = NullSiVacio(request.UrlGithub);
+        p.ImagenPortadaUrl = NullSiVacio(request.ImagenPortadaUrl);
+        p.UrlManual = NullSiVacio(request.UrlManual);
+        p.PublicoObjetivo = NullSiVacio(request.PublicoObjetivo);
+        p.Caracteristicas = NullSiVacio(request.Caracteristicas);
         p.ModificadoEn = DateTime.UtcNow;
+
+        if (request.Galeria is not null)
+        {
+            db.ProyectoImagenes.RemoveRange(await db.ProyectoImagenes.Where(i => i.ProyectoId == id).ToListAsync());
+            db.ProyectoImagenes.AddRange(request.Galeria.Select((img, orden) => new ProyectoImagen
+            {
+                ProyectoId = id, Url = img.Url.Trim(), Descripcion = NullSiVacio(img.Descripcion), Orden = orden
+            }));
+        }
 
         var actuales = await db.ProyectoCatalogos.Where(pc => pc.ProyectoId == id).ToListAsync();
         db.ProyectoCatalogos.RemoveRange(actuales);
@@ -158,6 +213,41 @@ public class ProyectosService(AppDbContext db, AuditService audit)
 
         await db.SaveChangesAsync();
         await audit.RegistrarAsync("ACTUALIZAR_EQUIPO", "Proyecto", id.ToString());
+    }
+
+    public async Task ActualizarPresentacionAsync(int id, ActualizarPresentacionRequest request)
+    {
+        var p = await db.Proyectos.FindAsync(id) ?? throw new NotFoundException("Proyecto no encontrado.");
+        if (request.Orden < 0) throw new DomainException("orden", "El orden debe ser un número mayor o igual a 0.");
+        var antes = new { p.Destacado, p.Orden };
+        p.Destacado = request.Destacado;
+        p.Orden = request.Orden;
+        await db.SaveChangesAsync();
+        await audit.RegistrarAsync("ACTUALIZAR_PRESENTACION", "Proyecto", id.ToString(), antes: antes, despues: request);
+    }
+
+    /// <summary>Atajo del Coordinador: envía a revisión y aprueba en un solo paso, respetando
+    /// las mismas reglas (ficha técnica completa, máquina de estados).</summary>
+    public async Task PublicarAsync(int id, int miembroActualId)
+    {
+        var p = await db.Proyectos.FindAsync(id) ?? throw new NotFoundException("Proyecto no encontrado.");
+        if (p.EstadoEditorial == EstadoEditorial.PUBLICADO) return;
+        if (p.EstadoEditorial == EstadoEditorial.BORRADOR)
+            await EjecutarTransicionAsync(id, AccionEditorial.ENVIAR_REVISION, miembroActualId, true, soloLiderOCoordinador: false);
+        if (p.EstadoEditorial == EstadoEditorial.ARCHIVADO)
+            await EjecutarTransicionAsync(id, AccionEditorial.DESARCHIVAR, miembroActualId, true, soloLiderOCoordinador: false);
+        else
+            await EjecutarTransicionAsync(id, AccionEditorial.APROBAR, miembroActualId, true, soloLiderOCoordinador: false);
+    }
+
+    /// <summary>Borrado lógico (EliminadoEn): el proyecto desaparece del portal y del panel,
+    /// pero la fila y su auditoría se conservan.</summary>
+    public async Task EliminarAsync(int id)
+    {
+        var p = await db.Proyectos.FindAsync(id) ?? throw new NotFoundException("Proyecto no encontrado.");
+        p.EliminadoEn = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        await audit.RegistrarAsync("ELIMINAR", "Proyecto", id.ToString(), antes: new { p.Titulo, p.Slug });
     }
 
     public async Task CambiarLiderAsync(int id, CambiarLiderRequest request)
@@ -241,6 +331,22 @@ public class ProyectosService(AppDbContext db, AuditService audit)
 
         return p;
     }
+
+    private static void ValidarTitulo(string? titulo)
+    {
+        if (string.IsNullOrWhiteSpace(titulo) || SlugRule.Generar(titulo).Length == 0)
+            throw new DomainException("titulo", "El título del proyecto es obligatorio.");
+        if (titulo.Length > 200)
+            throw new DomainException("titulo", "El título no puede superar los 200 caracteres.");
+    }
+
+    private static void ValidarMedia(string campo, string? url)
+    {
+        if (!string.IsNullOrWhiteSpace(url) && !MediaUrlRule.EsValida(url.Trim()))
+            throw new DomainException(campo, MediaUrlRule.MensajeError);
+    }
+
+    private static string? NullSiVacio(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 
     private async Task<string> SlugUnicoAsync(string titulo)
     {

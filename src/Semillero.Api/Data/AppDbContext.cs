@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Proyecto> Proyectos => Set<Proyecto>();
     public DbSet<ProyectoCatalogo> ProyectoCatalogos => Set<ProyectoCatalogo>();
     public DbSet<ProyectoMiembro> ProyectoMiembros => Set<ProyectoMiembro>();
+    public DbSet<ProyectoImagen> ProyectoImagenes => Set<ProyectoImagen>();
     public DbSet<Postulacion> Postulaciones => Set<Postulacion>();
     public DbSet<Noticia> Noticias => Set<Noticia>();
     public DbSet<Guia> Guias => Set<Guia>();
@@ -30,5 +31,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<ProyectoCatalogo>().HasKey(pc => new { pc.ProyectoId, pc.CatalogoItemId });
         modelBuilder.Entity<ProyectoMiembro>().HasKey(pm => new { pm.ProyectoId, pm.MiembroId, pm.FechaDesde });
+        modelBuilder.Entity<ProyectoImagen>().HasIndex(pi => new { pi.ProyectoId, pi.Orden });
     }
 }
