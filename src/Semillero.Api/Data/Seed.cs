@@ -123,6 +123,12 @@ public static class Seed
         });
         db.SaveChanges();
 
+        // Los proyectos de demostración del SRS (CA-03/CA-06) van después de los reales
+        // del semillero (ProyectosSemillero, Orden 1..n).
+        foreach (var (demo, orden) in new[] { (museoVr, 10), (anatomiaAr, 11), (ciudadXr, 12), (labQuimicoAr, 13) })
+            demo.Orden = orden;
+        db.SaveChanges();
+
         var guia = new Guia
         {
             Titulo = "Checklist de registro de software ante la DNDA", Slug = "checklist-dnda",

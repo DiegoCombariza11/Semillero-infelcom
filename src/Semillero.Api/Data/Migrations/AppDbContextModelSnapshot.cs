@@ -282,6 +282,9 @@ namespace Semillero.Api.Data.Migrations
                     b.Property<int?>("AreaTematicaId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Caracteristicas")
+                        .HasColumnType("text");
+
                     b.Property<string>("ComentarioRechazo")
                         .HasColumnType("text");
 
@@ -309,11 +312,20 @@ namespace Semillero.Api.Data.Migrations
                     b.Property<DateOnly?>("FechaInicio")
                         .HasColumnType("date");
 
+                    b.Property<string>("ImagenPortadaUrl")
+                        .HasColumnType("text");
+
                     b.Property<int>("LiderId")
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("ModificadoEn")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PublicoObjetivo")
+                        .HasColumnType("text");
 
                     b.Property<string>("Resumen")
                         .HasColumnType("text");
@@ -330,6 +342,9 @@ namespace Semillero.Api.Data.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("UrlGithub")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UrlManual")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
@@ -351,6 +366,34 @@ namespace Semillero.Api.Data.Migrations
                     b.HasKey("ProyectoId", "CatalogoItemId");
 
                     b.ToTable("ProyectoCatalogos");
+                });
+
+            modelBuilder.Entity("Semillero.Api.Domain.Entities.ProyectoImagen", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProyectoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProyectoId", "Orden");
+
+                    b.ToTable("ProyectoImagenes");
                 });
 
             modelBuilder.Entity("Semillero.Api.Domain.Entities.ProyectoMiembro", b =>

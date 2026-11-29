@@ -19,6 +19,15 @@ public class Proyecto
     public bool Destacado { get; set; }
     public int? AreaTematicaId { get; set; }
 
+    // Presentación pública del proyecto (portada, manual, ficha descriptiva)
+    public string? ImagenPortadaUrl { get; set; }
+    public string? UrlManual { get; set; }
+    public string? PublicoObjetivo { get; set; }
+    /// <summary>Una característica por línea.</summary>
+    public string? Caracteristicas { get; set; }
+    /// <summary>Posición en el catálogo público: menor número aparece primero.</summary>
+    public int Orden { get; set; }
+
     public DateTime CreadoEn { get; set; } = DateTime.UtcNow;
     public DateTime? ModificadoEn { get; set; }
     public DateTime? EliminadoEn { get; set; }
@@ -41,4 +50,14 @@ public class ProyectoMiembro
     public int RolTecnicoId { get; set; }
     public DateTime FechaDesde { get; set; } = DateTime.UtcNow;
     public DateTime? FechaHasta { get; set; }
+}
+
+/// <summary>Imagen de la galería del proyecto, ordenada por <see cref="Orden"/>.</summary>
+public class ProyectoImagen
+{
+    public int Id { get; set; }
+    public int ProyectoId { get; set; }
+    public required string Url { get; set; }
+    public string? Descripcion { get; set; }
+    public int Orden { get; set; }
 }

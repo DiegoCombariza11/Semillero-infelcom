@@ -15,6 +15,7 @@ public class DomainExceptionHandler : IExceptionHandler
             ForbiddenException f => (StatusCodes.Status403Forbidden, f.Message, null),
             NotFoundException n => (StatusCodes.Status404NotFound, n.Message, null),
             ConflictException c => (StatusCodes.Status409Conflict, c.Message, null),
+            Domain.Rules.TransicionInvalidaException t => (StatusCodes.Status409Conflict, t.Message, null),
             UnauthorizedAccessException u => (StatusCodes.Status401Unauthorized, u.Message, null),
             _ => (StatusCodes.Status500InternalServerError, "Ocurrió un error inesperado.", null)
         };

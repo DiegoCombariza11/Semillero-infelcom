@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Npgsql;
@@ -13,6 +14,7 @@ using Semillero.Api.Common.Errors;
 using Semillero.Api.Data;
 using Semillero.Api.Domain;
 using Semillero.Api.Modules.Auth;
+using Semillero.Api.Modules.Media;
 using Semillero.Api.Modules.Miembros;
 using Semillero.Api.Modules.Postulaciones;
 using Semillero.Api.Modules.Proyectos;
@@ -29,7 +31,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     if (dbProvider == "Postgres")
         options.UseNpgsql(connectionString);
     else
-        options.UseInMemoryDatabase("semillero");
+        options.UseInMemoryDatabase(builder.Configuration["Database:InMemoryName"] ?? "semillero");
 });
 
 builder.Services.AddHttpContextAccessor();
@@ -41,6 +43,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<MiembrosService>();
 builder.Services.AddScoped<ProyectosService>();
 builder.Services.AddScoped<PostulacionesService>();
+builder.Services.AddSingleton<MediaStorage>();
 
 // --- Controllers + JSON: enums as strings (RNF-22 contract, no hardcoded ints on the front) ---
 builder.Services
@@ -59,7 +62,12 @@ corsOrigins = corsOrigins
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
-        policy.WithOrigins(corsOrigins)
+        // En desarrollo se acepta cualquier puerto local (Vite, preview, proxies del IDE);
+        // fuera de desarrollo solo la lista explícita.
+        policy.SetIsOriginAllowed(origin =>
+                corsOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase)
+                || (builder.Environment.IsDevelopment()
+                    && Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback))
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials());
@@ -194,6 +202,7 @@ using (var scope = app.Services.CreateScope())
     else
         db.Database.EnsureCreated();
     Seed.Ejecutar(db);
+    ProyectosSemillero.Asegurar(db);
 }
 
 app.UseExceptionHandler();
@@ -207,9 +216,27 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
+
+// Multimedia subida por el panel (portadas, galerías, manuales). nosniff evita que el
+// navegador reinterprete un archivo como HTML/JS aunque alguien logre colar uno.
+var media = app.Services.GetRequiredService<MediaStorage>();
+Directory.CreateDirectory(media.Directorio);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(media.Directorio),
+    RequestPath = MediaStorage.RutaPublica,
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers.XContentTypeOptions = "nosniff";
+        ctx.Context.Response.Headers.CacheControl = "public, max-age=604800";
+    }
+});
+
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program;

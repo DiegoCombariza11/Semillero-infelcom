@@ -17,6 +17,9 @@ public static class TransicionEditorialRule
         (EstadoEditorial.BORRADOR, AccionEditorial.ARCHIVAR) => EstadoEditorial.ARCHIVADO,
         (EstadoEditorial.PUBLICADO, AccionEditorial.ARCHIVAR) => EstadoEditorial.ARCHIVADO,
         (EstadoEditorial.ARCHIVADO, AccionEditorial.DESARCHIVAR) => EstadoEditorial.PUBLICADO,
-        _ => throw new InvalidOperationException($"No se puede ejecutar '{accion}' desde el estado '{actual}'.")
+        _ => throw new TransicionInvalidaException($"No se puede ejecutar '{accion}' desde el estado '{actual}'.")
     };
 }
+
+/// <summary>Transición no permitida por la máquina de estados; el API la traduce a 409.</summary>
+public class TransicionInvalidaException(string message) : InvalidOperationException(message);

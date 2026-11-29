@@ -1,5 +1,6 @@
 export interface ProjectLink {
   label: string;
+  description: string;
   url: string;
   icon: 'github' | 'demo' | 'document';
 }
@@ -14,8 +15,6 @@ export interface TeamMember {
   id: string;
   name: string;
   role: string;
-  email: string;
-  avatar: string;
 }
 
 export interface Association {
@@ -32,20 +31,25 @@ export interface Result {
   date: string;
   url: string;
   doi?: string;
-  source?: string;
 }
 
 export interface Project {
   id: string;
+  slug: string;
   title: string;
-  code: string;
+  summary: string;
   status: string;
   description: string;
+  audience: string;
+  features: string[];
   startDate: string;
   endDate: string;
   researchLine: string;
-  funding: string;
   coverImage: string;
+  realityTypes: string[];
+  engines: string[];
+  devices: string[];
+  archived: boolean;
   gallery: GalleryItem[];
   links: ProjectLink[];
   team: TeamMember[];

@@ -1,11 +1,13 @@
 import type { Project } from '../types/project';
+import { escapeHtml } from '../utils';
 
 export const Gallery = (project: Project): string => {
   if (!project.gallery || project.gallery.length === 0) return '';
 
   const galleryItems = project.gallery.map((item, index) => `
-    <div class="gallery-item" data-index="${index}">
-      <img src="${item.url}" alt="${item.alt}" />
+    <button type="button" class="gallery-item" data-index="${index}" aria-label="Ampliar: ${escapeHtml(item.alt)}">
+      <img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.alt)}" loading="lazy" />
+      <span class="gallery-caption">${escapeHtml(item.alt)}</span>
       <div class="gallery-overlay">
         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"></circle>
@@ -14,7 +16,7 @@ export const Gallery = (project: Project): string => {
           <line x1="8" y1="11" x2="14" y2="11"></line>
         </svg>
       </div>
-    </div>
+    </button>
   `).join('');
 
   return `
@@ -37,7 +39,10 @@ export const Gallery = (project: Project): string => {
           <button class="lightbox-prev" aria-label="Anterior">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
           </button>
-          <img id="lightbox-image" src="" alt="Vista ampliada" />
+          <figure class="lightbox-figure">
+            <img id="lightbox-image" src="" alt="Vista ampliada" />
+            <figcaption id="lightbox-caption"></figcaption>
+          </figure>
           <button class="lightbox-next" aria-label="Siguiente">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
@@ -77,6 +82,8 @@ export const initLightbox = (project: Project) => {
     if (project.gallery[currentIndex]) {
       lightboxImage.src = project.gallery[currentIndex].url;
       lightboxImage.alt = project.gallery[currentIndex].alt;
+      const caption = document.getElementById('lightbox-caption');
+      if (caption) caption.textContent = `${project.gallery[currentIndex].alt} (${currentIndex + 1}/${project.gallery.length})`;
     }
   };
 
@@ -103,7 +110,7 @@ export const initLightbox = (project: Project) => {
   btnPrev?.addEventListener('click', prevImage);
 
   document.addEventListener('keydown', (e) => {
-    if (lightbox.classList.contains('hidden')) return;
+    if (!lightbox.isConnected || lightbox.classList.contains('hidden')) return;
     if (e.key === 'Escape') closeLightbox();
     if (e.key === 'ArrowRight') nextImage();
     if (e.key === 'ArrowLeft') prevImage();

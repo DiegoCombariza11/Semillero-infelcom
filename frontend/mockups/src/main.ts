@@ -8,22 +8,29 @@ import { renderAdminDashboard } from './pages/AdminDashboard'
 const navigateTo = (url: string) => {
   history.pushState(null, '', url);
   router();
+  if (!location.hash) window.scrollTo(0, 0);
 };
 
 const router = () => {
-  const path = location.pathname;
+  const path = location.pathname.replace(/\/+$/, '') || '/';
   const app = document.querySelector<HTMLDivElement>('#app')!;
-  
+
   if (path === '/') {
     renderHome(app);
   } else if (path === '/proyecto') {
-    renderProjectDetail(app);
+    void renderProjectDetail(app);
   } else if (path === '/login') {
     renderLogin(app);
   } else if (path === '/admin') {
-    renderAdminDashboard(app);
+    void renderAdminDashboard(app);
   } else {
-    app.innerHTML = '<h1>404 - Not Found</h1>';
+    document.title = 'Página no encontrada | Semillero VR/XR';
+    app.innerHTML = `
+      <main class="page-message">
+        <h1>404 - Página no encontrada</h1>
+        <p>La dirección que buscas no existe.</p>
+        <a href="/" data-link class="btn-acceso">Volver al inicio</a>
+      </main>`;
   }
 };
 
@@ -31,13 +38,13 @@ window.addEventListener('popstate', router);
 
 document.addEventListener('DOMContentLoaded', () => {
   document.body.addEventListener('click', (e) => {
-    const target = e.target as HTMLElement;
-    const link = target.closest('[data-link]') as HTMLAnchorElement;
-    if (link) {
-      e.preventDefault();
-      navigateTo(link.href);
-    }
+    const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-link]');
+    // Respeta Ctrl/Cmd/Shift+clic y el botón central para abrir en otra pestaña.
+    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (link.origin !== location.origin) return;
+    e.preventDefault();
+    navigateTo(link.href);
   });
-  
+
   router();
 });

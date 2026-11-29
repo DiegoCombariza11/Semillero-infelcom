@@ -102,6 +102,35 @@ public class ProyectosController(ProyectosService service) : ControllerBase
     public async Task<ActionResult<List<ProyectoAdminDto>>> BandejaModeracion() =>
         Ok(await service.ListarModeracionAsync());
 
+    [HttpGet("api/v1/admin/proyectos")]
+    [Authorize(Policy = "Coordinador")]
+    public async Task<ActionResult<List<ProyectoAdminDto>>> ListarAdmin([FromQuery] EstadoEditorial? estado) =>
+        Ok(await service.ListarTodosAdminAsync(estado));
+
+    [HttpPut("api/v1/admin/proyectos/{id:int}/presentacion")]
+    [Authorize(Policy = "Coordinador")]
+    public async Task<IActionResult> ActualizarPresentacion(int id, ActualizarPresentacionRequest request)
+    {
+        await service.ActualizarPresentacionAsync(id, request);
+        return NoContent();
+    }
+
+    [HttpPost("api/v1/admin/proyectos/{id:int}/publicar")]
+    [Authorize(Policy = "Coordinador")]
+    public async Task<IActionResult> Publicar(int id)
+    {
+        await service.PublicarAsync(id, MiembroId());
+        return NoContent();
+    }
+
+    [HttpDelete("api/v1/admin/proyectos/{id:int}")]
+    [Authorize(Policy = "Coordinador")]
+    public async Task<IActionResult> Eliminar(int id)
+    {
+        await service.EliminarAsync(id);
+        return NoContent();
+    }
+
     [HttpGet("api/v1/admin/proyectos/{id:int}")]
     [Authorize(Policy = "Coordinador")]
     public async Task<ActionResult<ProyectoAdminDto>> ObtenerAdmin(int id) =>

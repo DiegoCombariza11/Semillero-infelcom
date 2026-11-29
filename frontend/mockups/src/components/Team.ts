@@ -1,15 +1,15 @@
 import type { Project } from '../types/project';
+import { escapeHtml } from '../utils';
 
 export const Team = (project: Project): string => {
   if (!project.team || project.team.length === 0) return '';
 
   const teamHtml = project.team.map(member => `
     <div class="team-member-card">
-      <img src="${member.avatar}" alt="${member.name}" class="team-avatar" />
+      <div class="team-avatar team-avatar-initials" aria-hidden="true">${escapeHtml(member.name.charAt(0))}</div>
       <div class="team-info">
-        <h4 class="team-name">${member.name}</h4>
-        <p class="team-role">${member.role}</p>
-        <p class="team-email">${member.email}</p>
+        <h4 class="team-name">${escapeHtml(member.name)}</h4>
+        <p class="team-role">${escapeHtml(member.role)}</p>
       </div>
     </div>
   `).join('');

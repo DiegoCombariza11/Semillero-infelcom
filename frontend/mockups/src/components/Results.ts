@@ -1,4 +1,5 @@
 import type { Project, Result } from '../types/project';
+import { escapeHtml, safeUrl } from '../utils';
 
 export const Results = (project: Project): string => {
   if (!project.results || project.results.length === 0) return '';
@@ -33,14 +34,14 @@ const renderResultCards = (results: Result[], container: HTMLElement) => {
   container.innerHTML = results.map(result => `
     <div class="result-card animate-fade-up">
       <div class="result-header">
-        <span class="result-type result-type-${result.type.toLowerCase()}">${result.type}</span>
-        <span class="result-date">${result.date}</span>
+        <span class="result-type result-type-${result.type.toLowerCase()}">${escapeHtml(result.type)}</span>
+        <span class="result-date">${escapeHtml(result.date)}</span>
       </div>
-      <h4 class="result-title">${result.title}</h4>
-      <p class="result-summary">${result.summary}</p>
+      <h4 class="result-title">${escapeHtml(result.title)}</h4>
+      <p class="result-summary">${escapeHtml(result.summary)}</p>
       <div class="result-footer">
-        ${result.doi ? `<span class="result-doi">DOI: ${result.doi}</span>` : ''}
-        <a href="${result.url}" class="result-link">
+        ${result.doi ? `<span class="result-doi">DOI: ${escapeHtml(result.doi)}</span>` : ''}
+        <a href="${escapeHtml(safeUrl(result.url))}" class="result-link">
           Ver detalles
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
         </a>
