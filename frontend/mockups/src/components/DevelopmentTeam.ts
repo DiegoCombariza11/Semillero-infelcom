@@ -37,12 +37,14 @@ const developers = [
 ];
 
 export const DevelopmentTeam = (): string => `
-  <section id="equipo-desarrollo" class="development-team" aria-labelledby="development-team-title">
-    <div class="development-team-inner">
-      <p class="development-team-eyebrow">Las personas detrás de la plataforma</p>
-      <h2 id="development-team-title">Equipo de desarrollo</h2>
-      <p class="development-team-intro">Cinco especialidades, una misma plataforma para compartir los proyectos del semillero VR/XR.</p>
-      <div class="development-team-grid">
+  <section id="equipo-desarrollo" class="section section--dark development-team" aria-labelledby="development-team-title">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow">Las personas detrás de la plataforma</p>
+        <h2 id="development-team-title">Equipo de desarrollo</h2>
+        <p class="development-team-intro lead">Cinco especialidades, una misma plataforma para compartir los proyectos del semillero VR/XR.</p>
+      </div>
+      <div class="development-team-grid" data-reveal>
         ${developers.map((developer, index) => `
           <article class="developer-card">
             <div class="developer-card-top">

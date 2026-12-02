@@ -1,15 +1,20 @@
 import { isLoggedIn } from '../api';
+import { icon } from './icons';
 
-export const Header = (): string => {
+/**
+ * Header del sitio. Con `overlay: true` queda transparente sobre el hero oscuro
+ * del Home hasta que el usuario hace scroll (clase .is-scrolled).
+ */
+export const Header = ({ overlay = false }: { overlay?: boolean } = {}): string => {
   return `
-    <header class="header">
+    <header class="header${overlay ? ' header--overlay' : ''}">
       <div class="header-container">
         <div class="header-logos">
-          <img src="/assets/logo-uptc.svg" alt="UPTC Logo" style="height: 48px; width: auto;" />
+          <img src="/assets/logo-uptc.svg" alt="UPTC Logo" class="logo-uptc-img" />
           <div class="logo-separator"></div>
-          <img src="/assets/logo-infelcom.svg" alt="INFELCOM Logo" style="height: 40px; width: auto;" />
+          <img src="/assets/logo-infelcom.svg" alt="INFELCOM Logo" class="logo-infelcom-img" />
         </div>
-        
+
         <nav class="desktop-nav" id="main-nav">
           <ul class="nav-links">
             <li><a href="/#inicio">Inicio</a></li>
@@ -20,34 +25,75 @@ export const Header = (): string => {
             <li><a href="/#publicaciones">Publicaciones</a></li>
             <li><a href="/#contacto">Contacto</a></li>
           </ul>
-          <a href="${isLoggedIn() ? '/admin' : '/login'}" data-link class="btn-acceso" style="background-color: var(--uptc-gold); color: var(--uptc-black);">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+          <a href="${isLoggedIn() ? '/admin' : '/login'}" data-link class="btn-acceso">
+            ${icon('user', 16)}
             ${isLoggedIn() ? 'Panel' : 'Acceso'}
           </a>
         </nav>
-        
+
         <button class="mobile-menu-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="main-nav">
-          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="4" x2="20" y1="12" y2="12"></line>
-            <line x1="4" x2="20" y1="6" y2="6"></line>
-            <line x1="4" x2="20" y1="18" y2="18"></line>
-          </svg>
+          <span class="icon-menu">${icon('menu', 26)}</span>
+          <span class="icon-close">${icon('x', 26)}</span>
         </button>
       </div>
     </header>
   `;
 };
 
-/** Menú móvil: alterna la navegación en pantallas pequeñas y la cierra al elegir un enlace. */
+// La SPA re-renderiza al navegar: se abortan los listeners de la instancia anterior.
+let headerAbort: AbortController | undefined;
+let sectionObserver: IntersectionObserver | undefined;
+
+/**
+ * Menú móvil, estado de scroll del header y resaltado del enlace activo
+ * según la sección visible (solo aplica en el Home, donde existen las secciones).
+ */
 export const initHeader = () => {
+  headerAbort?.abort();
+  sectionObserver?.disconnect();
+  headerAbort = new AbortController();
+  sectionObserver = undefined;
+  const { signal } = headerAbort;
+
   const header = document.querySelector<HTMLElement>('.header');
   const button = header?.querySelector<HTMLButtonElement>('.mobile-menu-btn');
   if (!header || !button) return;
+
   const setOpen = (open: boolean) => {
     header.classList.toggle('menu-open', open);
     button.setAttribute('aria-expanded', String(open));
     button.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
   };
-  button.addEventListener('click', () => setOpen(!header.classList.contains('menu-open')));
-  header.querySelectorAll('.desktop-nav a').forEach(link => link.addEventListener('click', () => setOpen(false)));
+  button.addEventListener('click', () => setOpen(!header.classList.contains('menu-open')), { signal });
+  header.querySelectorAll('.desktop-nav a').forEach(link =>
+    link.addEventListener('click', () => setOpen(false), { signal }));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') setOpen(false);
+  }, { signal });
+
+  const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 24);
+  window.addEventListener('scroll', onScroll, { signal, passive: true });
+  onScroll();
+
+  // Resalta el enlace del nav que corresponde a la sección visible del Home.
+  const navLinks = [...header.querySelectorAll<HTMLAnchorElement>('.nav-links a')];
+  const sections = navLinks
+    .map(link => ({ link, section: document.getElementById(link.hash.slice(1)) }))
+    .filter((entry): entry is { link: HTMLAnchorElement; section: HTMLElement } => entry.section !== null);
+  if (sections.length === 0 || !('IntersectionObserver' in window)) return;
+
+  sectionObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const match = sections.find(s => s.section === entry.target);
+      if (!match) continue;
+      navLinks.forEach(link => {
+        const active = link === match.link;
+        link.classList.toggle('active', active);
+        if (active) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      });
+    }
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  sections.forEach(({ section }) => sectionObserver!.observe(section));
 };
