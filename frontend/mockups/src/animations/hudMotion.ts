@@ -321,3 +321,10 @@ export const refreshHudMotion = (): void => {
   if (!state) return;
   ScrollTrigger.refresh();
 };
+
+/* Congela/reanuda Lenis (p. ej. con el lightbox abierto): nativo de Lenis,
+   así la rueda no mueve la página detrás del diálogo. */
+export const setScrollLockedMotion = (locked: boolean): void => {
+  if (!state?.lenis) return;
+  if (locked) state.lenis.stop(); else state.lenis.start();
+};

@@ -31,3 +31,8 @@ export const refreshHud = (): void => {
 export const animateBatch = (selector: string): void => {
   loaded?.animateBatchMotion(selector);
 };
+
+// Bloqueo de scroll del lightbox: no hace nada si el chunk no está cargado.
+export const setScrollLocked = (locked: boolean): void => {
+  loaded?.setScrollLockedMotion(locked);
+};

@@ -1314,14 +1314,46 @@ a.catalog-card:focus-visible .catalog-card-media img {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  height: 1em;
   margin-bottom: 1.25rem;
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   letter-spacing: 0.14em;
 }
 .member-card-index { color: rgb(var(--hud-cyan-rgb) / .75); }
-.member-card-type { color: rgb(var(--hud-cyan-rgb) / .6); text-align: right; }
-.member-card-type--docente { color: var(--hud-gold); }
+
+/* Línea decorativa con punto dorado a la derecha del índice INV.NN */
+.member-card-hairline {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(var(--hud-cyan-rgb) / .35), rgb(var(--hud-cyan-rgb) / .08));
+}
+.member-card-hairline::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--hud-gold);
+  box-shadow: 0 0 6px rgb(var(--hud-gold-rgb) / .7);
+}
+
+/* Píldora de vinculación centrada bajo el nombre (una sola línea) */
+.member-card-type {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 3px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgb(var(--hud-cyan-rgb) / .8);
+  border: 1px solid rgb(var(--hud-cyan-rgb) / .3);
+  border-radius: var(--radius-pill);
+}
+.member-card-type--docente { color: var(--hud-gold); border-color: rgb(var(--hud-gold-rgb) / .4); }
 
 .member-photo-wrap { position: relative; width: 112px; margin: 0 auto 1rem; }
 .member-photo-wrap::before {
@@ -1348,7 +1380,7 @@ a.catalog-card:focus-visible .catalog-card-media img {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   box-shadow: none;
-  text-align: left;
+  text-align: center;
   overflow: hidden;
 }
 #investigadores .member-card:hover {

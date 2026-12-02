@@ -1,12 +1,14 @@
 import type { Project } from '../types/project';
-import { escapeHtml } from '../utils';
+import { escapeHtml, safeUrl } from '../utils';
+import { icon } from './icons';
+import { setScrollLocked } from '../animations';
 
 export const Gallery = (project: Project): string => {
   if (!project.gallery || project.gallery.length === 0) return '';
 
   const galleryItems = project.gallery.map((item, index) => `
     <button type="button" class="gallery-item" data-index="${index}" aria-label="Ampliar: ${escapeHtml(item.alt)}">
-      <img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.alt)}" loading="lazy" />
+      <img src="${escapeHtml(safeUrl(item.url))}" alt="${escapeHtml(item.alt)}" loading="lazy" />
       <span class="gallery-caption">${escapeHtml(item.alt)}</span>
       <div class="gallery-overlay">
         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -28,91 +30,161 @@ export const Gallery = (project: Project): string => {
       <div class="gallery-grid">
         ${galleryItems}
       </div>
-      
-      <!-- Lightbox Modal -->
-      <div id="lightbox" class="lightbox hidden" aria-modal="true" role="dialog">
-        <div class="lightbox-backdrop"></div>
-        <div class="lightbox-content">
-          <button class="lightbox-close" aria-label="Cerrar">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-          </button>
-          <button class="lightbox-prev" aria-label="Anterior">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-          </button>
-          <figure class="lightbox-figure">
-            <img id="lightbox-image" src="" alt="Vista ampliada" />
-            <figcaption id="lightbox-caption"></figcaption>
-          </figure>
-          <button class="lightbox-next" aria-label="Siguiente">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-          </button>
-        </div>
-      </div>
     </section>
   `;
 };
 
-// Lightbox logic
-export const initLightbox = (project: Project) => {
-  const galleryItems = document.querySelectorAll('.gallery-item');
-  const lightbox = document.getElementById('lightbox');
-  const lightboxImage = document.getElementById('lightbox-image') as HTMLImageElement;
-  const btnClose = document.querySelector('.lightbox-close');
-  const btnNext = document.querySelector('.lightbox-next');
-  const btnPrev = document.querySelector('.lightbox-prev');
-  const backdrop = document.querySelector('.lightbox-backdrop');
+/* El diálogo se monta como portal en document.body: si vive dentro de
+   .animate-fade-up (animation + forwards = transform permanente), esa sección
+   se vuelve el bloque contenedor del position:fixed y el lightbox queda
+   encerrado en la galería, debajo del header pegajoso. */
+let lightboxAborter: AbortController | null = null;
+let returnFocusTo: HTMLElement | null = null;
 
+export const destroyLightbox = (): void => {
+  lightboxAborter?.abort();
+  lightboxAborter = null;
+  document.getElementById('lightbox')?.remove();
+  document.documentElement.style.overflow = '';
+  setScrollLocked(false);
+  returnFocusTo = null;
+};
+
+export const initLightbox = (project: Project): void => {
+  destroyLightbox(); // limpia restos de una navegación anterior
+  if (!project.gallery || project.gallery.length === 0) return;
+  const thumbs = document.querySelectorAll<HTMLElement>('.gallery-item');
+  if (thumbs.length === 0) return;
+
+  lightboxAborter = new AbortController();
+  const { signal } = lightboxAborter;
+  const total = project.gallery.length;
+  const single = total === 1;
+
+  // Un solo lightbox por página: quita cualquier #lightbox previo
+  document.getElementById('lightbox')?.remove();
+
+  const lightbox = document.createElement('div');
+  lightbox.id = 'lightbox';
+  lightbox.className = 'lightbox';
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', `Galería: ${project.title}`);
+  lightbox.innerHTML = `
+    <div class="lightbox-backdrop"></div>
+    <div class="lightbox-top">
+      <span class="lightbox-counter lightbox-counter--top" ${single ? 'hidden' : ''}>1 / ${total}</span>
+      <button type="button" class="lightbox-close" aria-label="Cerrar galería">${icon('x', 20)}</button>
+    </div>
+    <button type="button" class="lightbox-prev" aria-label="Anterior" ${single ? 'hidden' : ''}>${icon('chevron-left', 28)}</button>
+    <figure class="lightbox-figure">
+      <div class="lightbox-frame">
+        <span class="lightbox-corner lightbox-corner-tl" aria-hidden="true"></span>
+        <span class="lightbox-corner lightbox-corner-tr" aria-hidden="true"></span>
+        <span class="lightbox-corner lightbox-corner-bl" aria-hidden="true"></span>
+        <span class="lightbox-corner lightbox-corner-br" aria-hidden="true"></span>
+        <img id="lightbox-image" src="" alt="" />
+      </div>
+      <figcaption id="lightbox-caption"></figcaption>
+    </figure>
+    <button type="button" class="lightbox-next" aria-label="Siguiente" ${single ? 'hidden' : ''}>${icon('chevron-right', 28)}</button>
+    <div class="lightbox-foot">
+      <button type="button" class="lightbox-prev-foot" aria-label="Anterior" ${single ? 'hidden' : ''}>${icon('chevron-left', 24)}</button>
+      <span class="lightbox-counter lightbox-counter--foot" ${single ? 'hidden' : ''}>1 / ${total}</span>
+      <button type="button" class="lightbox-next-foot" aria-label="Siguiente" ${single ? 'hidden' : ''}>${icon('chevron-right', 24)}</button>
+    </div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const image = lightbox.querySelector<HTMLImageElement>('#lightbox-image')!;
+  const caption = lightbox.querySelector<HTMLElement>('#lightbox-caption')!;
+  const counters = lightbox.querySelectorAll<HTMLElement>('.lightbox-counter');
+  const btnClose = lightbox.querySelector<HTMLButtonElement>('.lightbox-close')!;
   let currentIndex = 0;
+  let isOpen = false;
 
-  if (!lightbox || !lightboxImage) return;
+  const updateImage = () => {
+    const item = project.gallery[currentIndex];
+    image.src = safeUrl(item.url);
+    image.alt = item.alt;
+    caption.textContent = item.alt;
+    counters.forEach(el => { el.textContent = `${currentIndex + 1} / ${total}`; });
+  };
 
-  const openLightbox = (index: number) => {
+  const openLightbox = (index: number, trigger: HTMLElement) => {
     currentIndex = index;
+    returnFocusTo = trigger;
     updateImage();
-    lightbox.classList.remove('hidden');
-    document.body.style.overflow = 'hidden'; // prevent scrolling
+    isOpen = true;
+    lightbox.classList.add('is-open');
+    // doble frame: permite la transición de entrada
+    requestAnimationFrame(() => lightbox.classList.add('is-in'));
+    document.documentElement.style.overflow = 'hidden';
+    setScrollLocked(true);
+    btnClose.focus();
   };
 
   const closeLightbox = () => {
-    lightbox.classList.add('hidden');
-    document.body.style.overflow = '';
+    if (!isOpen) return;
+    isOpen = false;
+    lightbox.classList.remove('is-open', 'is-in');
+    document.documentElement.style.overflow = '';
+    setScrollLocked(false);
+    returnFocusTo?.focus();
+    returnFocusTo = null;
   };
 
-  const updateImage = () => {
-    if (project.gallery[currentIndex]) {
-      lightboxImage.src = project.gallery[currentIndex].url;
-      lightboxImage.alt = project.gallery[currentIndex].alt;
-      const caption = document.getElementById('lightbox-caption');
-      if (caption) caption.textContent = `${project.gallery[currentIndex].alt} (${currentIndex + 1}/${project.gallery.length})`;
-    }
-  };
-
-  const nextImage = () => {
-    currentIndex = (currentIndex + 1) % project.gallery.length;
+  const step = (delta: number) => {
+    if (single) return;
+    currentIndex = (currentIndex + delta + total) % total;
     updateImage();
   };
 
-  const prevImage = () => {
-    currentIndex = (currentIndex - 1 + project.gallery.length) % project.gallery.length;
-    updateImage();
-  };
+  const focusables = (): HTMLElement[] =>
+    [...lightbox.querySelectorAll<HTMLElement>('button:not([hidden])')];
 
-  galleryItems.forEach(item => {
+  thumbs.forEach(item => {
     item.addEventListener('click', () => {
-      const index = parseInt(item.getAttribute('data-index') || '0', 10);
-      openLightbox(index);
-    });
+      openLightbox(parseInt(item.dataset.index || '0', 10), item);
+    }, { signal });
   });
 
-  btnClose?.addEventListener('click', closeLightbox);
-  backdrop?.addEventListener('click', closeLightbox);
-  btnNext?.addEventListener('click', nextImage);
-  btnPrev?.addEventListener('click', prevImage);
+  lightbox.addEventListener('click', event => {
+    const target = event.target as HTMLElement;
+    if (target.closest('.lightbox-close')) { closeLightbox(); return; }
+    if (target.closest('.lightbox-prev') || target.closest('.lightbox-prev-foot')) { step(-1); return; }
+    if (target.closest('.lightbox-next') || target.closest('.lightbox-next-foot')) { step(1); return; }
+    // clic en el fondo (fuera de imagen y controles) cierra
+    if (!target.closest('.lightbox-figure') && !target.closest('button')) closeLightbox();
+  }, { signal });
 
-  document.addEventListener('keydown', (e) => {
-    if (!lightbox.isConnected || lightbox.classList.contains('hidden')) return;
-    if (e.key === 'Escape') closeLightbox();
-    if (e.key === 'ArrowRight') nextImage();
-    if (e.key === 'ArrowLeft') prevImage();
-  });
+  document.addEventListener('keydown', event => {
+    if (!isOpen) return;
+    if (event.key === 'Escape') { closeLightbox(); return; }
+    if (event.key === 'ArrowRight') { step(1); return; }
+    if (event.key === 'ArrowLeft') { step(-1); return; }
+    if (event.key === 'Tab') {
+      // trampa de foco dentro del diálogo
+      const els = focusables();
+      if (els.length === 0) return;
+      const first = els[0];
+      const last = els[els.length - 1];
+      const active = document.activeElement as HTMLElement;
+      if (event.shiftKey && (active === first || !lightbox.contains(active))) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (active === last || !lightbox.contains(active))) {
+        event.preventDefault(); first.focus();
+      }
+    }
+  }, { signal });
+
+  // Deslizar en táctil: umbral de 50 px para cambiar de imagen
+  let swipeX: number | null = null;
+  lightbox.addEventListener('pointerdown', event => { swipeX = event.clientX; }, { signal });
+  lightbox.addEventListener('pointerup', event => {
+    if (swipeX === null) return;
+    const delta = event.clientX - swipeX;
+    swipeX = null;
+    if (Math.abs(delta) >= 50) step(delta < 0 ? 1 : -1);
+  }, { signal });
 };

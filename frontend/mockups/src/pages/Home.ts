@@ -367,7 +367,7 @@ export const memberCard = (member: PublicMember, index: number): string => {
     <span class="hud-corner hud-corner-bl"></span><span class="hud-corner hud-corner-br"></span>
     <div class="member-card-head">
       <span class="member-card-index">INV.${String(index + 1).padStart(2, '0')}</span>
-      <span class="member-card-type ${isTeacher ? 'member-card-type--docente' : ''}">${escapeHtml(VINCULACION[member.tipoVinculacion] ?? member.tipoVinculacion)}</span>
+      <span class="member-card-hairline" aria-hidden="true"></span>
     </div>
     <div class="member-photo-wrap">
       ${photo
@@ -375,6 +375,7 @@ export const memberCard = (member: PublicMember, index: number): string => {
         : `<div class="member-photo member-initials" aria-hidden="true">${escapeHtml(member.nombres.charAt(0) + member.apellidos.charAt(0))}</div>`}
     </div>
     <h4>${escapeHtml(`${member.nombres} ${member.apellidos}`)}</h4>
+    <span class="member-card-type ${isTeacher ? 'member-card-type--docente' : ''}">${escapeHtml(VINCULACION[member.tipoVinculacion] ?? member.tipoVinculacion)}</span>
     ${member.programaAcademico ? `<p class="member-program">${escapeHtml(member.programaAcademico)}</p>` : ''}
     ${member.bio ? `<p class="member-bio">${escapeHtml(member.bio)}</p>` : ''}
   </article>`;

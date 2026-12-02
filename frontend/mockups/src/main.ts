@@ -2,6 +2,7 @@ import './style.css'
 import './home.css'
 import './admin.css'
 import { stopHud } from './animations'
+import { destroyLightbox } from './components/Gallery'
 import { renderHome } from './pages/Home'
 import { renderProjectDetail } from './pages/ProjectDetail'
 import { renderLogin } from './pages/Login'
@@ -15,6 +16,7 @@ const navigateTo = (url: string) => {
 
 const router = () => {
   stopHud(); // ninguna página debe heredar Lenis/efectos HUD de la anterior
+  destroyLightbox(); // el diálogo de galería no sobrevive a la navegación
   const path = location.pathname.replace(/\/+$/, '') || '/';
   const app = document.querySelector<HTMLDivElement>('#app')!;
 
