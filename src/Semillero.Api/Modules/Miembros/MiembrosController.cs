@@ -63,14 +63,49 @@ public class MiembrosController(AppDbContext db, MiembrosService service) : Cont
     // --- Administración (Coordinador) ---
     [HttpGet("api/v1/admin/miembros")]
     [Authorize(Policy = "Coordinador")]
-    public async Task<ActionResult<PagedResult<MiPerfilDto>>> ListarAdmin([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+    public async Task<ActionResult<PagedResult<MiembroAdminDto>>> ListarAdmin(
+        [FromQuery] bool incluirEliminados = false, [FromQuery] int page = 1, [FromQuery] int pageSize = 100)
     {
-        var result = await db.Miembros.OrderBy(m => m.Apellidos)
-            .Select(m => new MiPerfilDto(m.Id, m.Nombres, m.Apellidos, m.CorreoInstitucional, m.TipoVinculacion,
-                m.ProgramaAcademico, m.Bio, m.Foto, m.MostrarCorreo, m.Telefono, m.CorreoPersonal,
-                m.GithubUrl, m.OrcidUrl, m.PortafolioUrl))
+        var query = db.Miembros.AsQueryable();
+        if (incluirEliminados) query = query.IgnoreQueryFilters();
+
+        var result = await query.OrderBy(m => m.Apellidos).ThenBy(m => m.Nombres)
+            .Select(m => MiembrosService.AAdminDto(m))
             .ToPagedResultAsync(page, pageSize);
         return Ok(result);
+    }
+
+    [HttpPost("api/v1/admin/miembros")]
+    [Authorize(Policy = "Coordinador")]
+    public async Task<ActionResult<MiembroAdminDto>> Crear(GuardarMiembroRequest request)
+    {
+        var creado = await service.CrearAsync(request);
+        return Created($"/api/v1/miembros/{creado.Slug}", creado);
+    }
+
+    [HttpPut("api/v1/admin/miembros/{id:int}")]
+    [Authorize(Policy = "Coordinador")]
+    public async Task<IActionResult> Actualizar(int id, GuardarMiembroRequest request)
+    {
+        await service.ActualizarAsync(id, request);
+        return NoContent();
+    }
+
+    [HttpDelete("api/v1/admin/miembros/{id:int}")]
+    [Authorize(Policy = "Coordinador")]
+    public async Task<IActionResult> Eliminar(int id)
+    {
+        var actorId = int.Parse(User.FindFirstValue("miembroId")!);
+        await service.EliminarAsync(id, actorId);
+        return NoContent();
+    }
+
+    [HttpPost("api/v1/admin/miembros/{id:int}/restaurar")]
+    [Authorize(Policy = "Coordinador")]
+    public async Task<IActionResult> Restaurar(int id)
+    {
+        await service.RestaurarAsync(id);
+        return NoContent();
     }
 
     [HttpPatch("api/v1/admin/miembros/{id:int}/estado")]

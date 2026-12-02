@@ -11,10 +11,11 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
+import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 
-gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin);
+gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin, DrawSVGPlugin);
 
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const finePointer = (): boolean => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -33,7 +34,8 @@ let state: HudState | null = null;
 /* Capa decorativa inyectada en cada sección [data-hud] */
 const buildHudLayer = (section: HTMLElement, index: number, signal: AbortSignal): HTMLElement => {
   const layer = document.createElement('div');
-  layer.className = 'hud-layer';
+  // Variante clara (#nosotros): la rejilla usa tintes oscuros en vez de cian.
+  layer.className = `hud-layer${section.dataset.hudVariant === 'light' ? ' hud-layer--light' : ''}`;
   layer.setAttribute('aria-hidden', 'true');
   layer.innerHTML = `
     <div class="hud-grid"></div>
@@ -189,17 +191,22 @@ const initMarquee = (signal: AbortSignal): void => {
   });
 };
 
-/* Tarjetas del catálogo: inclinación 3D + brillo que sigue al puntero.
-   Delegado en #api-projects porque las tarjetas se re-renderizan al filtrar. */
+/* Inclinación 3D + brillo que sigue al puntero, delegado en el contenedor
+   (las tarjetas del catálogo y de investigadores se re-renderizan al cargar). */
 const initTilt = (signal: AbortSignal): void => {
-  const grid = document.querySelector<HTMLElement>('#api-projects');
+  [['#api-projects', '.catalog-card'], ['#members', '.member-card'], ['.about-cards', '.feature-card']]
+    .forEach(([gridSel, cardSel]) => attachTilt(gridSel, cardSel, signal));
+};
+
+const attachTilt = (gridSelector: string, cardSelector: string, signal: AbortSignal): void => {
+  const grid = document.querySelector<HTMLElement>(gridSelector);
   if (!grid || !finePointer()) return;
   grid.classList.add('has-tilt');
   signal.addEventListener('abort', () => grid.classList.remove('has-tilt'), { once: true });
 
   const quick: { rx?: gsap.QuickToFunc; ry?: gsap.QuickToFunc; card?: HTMLElement } = {};
   grid.addEventListener('pointermove', event => {
-    const card = (event.target as HTMLElement).closest<HTMLElement>('.catalog-card');
+    const card = (event.target as HTMLElement).closest<HTMLElement>(cardSelector);
     if (!card) return;
     const rect = card.getBoundingClientRect();
     const relX = (event.clientX - rect.left) / rect.width;
@@ -217,7 +224,7 @@ const initTilt = (signal: AbortSignal): void => {
   }, { signal });
 
   grid.addEventListener('pointerleave', event => {
-    const card = (event.target as HTMLElement).closest<HTMLElement>('.catalog-card');
+    const card = (event.target as HTMLElement).closest<HTMLElement>(cardSelector);
     if (card) gsap.to(card, { rotationX: 0, rotationY: 0, duration: 0.6, ease: 'power3' });
   }, { signal, capture: true });
 };
@@ -254,6 +261,26 @@ export const initHudMotion = (opts: { page: 'home' | 'detail' }): void => {
 
     // f) Inclinación de tarjetas del catálogo
     initTilt(signal);
+
+    // g) Órbita decorativa de #nosotros: se dibuja al entrar y el arco gira
+    const orbit = document.querySelector<SVGElement>('.hud-orbit');
+    if (orbit) {
+      const strokes = orbit.querySelectorAll<SVGElement>('[data-draw]');
+      ScrollTrigger.create({
+        trigger: orbit,
+        start: 'top 88%',
+        once: true,
+        onEnter: () => gsap.fromTo(strokes, { drawSVG: '0%' }, { drawSVG: '100%', duration: 1.6, ease: 'power2.inOut', stagger: 0.12 })
+      });
+      const arc = orbit.querySelector('.hud-orbit-arc');
+      if (arc) {
+        const spin = gsap.to(arc, { rotation: 360, duration: 24, repeat: -1, ease: 'none', svgOrigin: '110 110' });
+        ScrollTrigger.create({
+          trigger: orbit, start: 'top bottom', end: 'bottom top',
+          onToggle: self => { self.isActive ? spin.play() : spin.pause(); }
+        });
+      }
+    }
   });
 
   // Estos se registran con ctx.add una vez que el contexto ya existe:
@@ -274,6 +301,20 @@ export const destroyHudMotion = (): void => {
   state.layers.forEach(layer => layer.remove());
   document.documentElement.classList.remove('hud-on');
   state = null;
+};
+
+/* Entrada escalonada de tarjetas renderizadas en diferido (p. ej. #members).
+   Solo se ocultan con gsap.from al animar: si este módulo no carga, jamás quedan ocultas. */
+export const animateBatchMotion = (selector: string): void => {
+  if (!state || reducedMotion()) return;
+  state.ctx.add(() => {
+    ScrollTrigger.batch(selector, {
+      start: 'top 90%',
+      once: true,
+      onEnter: batch => gsap.from(batch, { y: 24, opacity: 0, duration: 0.6, ease: 'power2.out', stagger: 0.08 })
+    });
+    ScrollTrigger.refresh();
+  });
 };
 
 export const refreshHudMotion = (): void => {

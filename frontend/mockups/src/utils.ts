@@ -46,6 +46,13 @@ export const DEVELOPMENT_STATUS: Record<string, string> = {
   FINALIZADO: 'Finalizado'
 };
 
+export const MEMBER_LINK_TYPE: Record<string, string> = {
+  DOCENTE: 'Docente',
+  ESTUDIANTE_PREGRADO: 'Estudiante de pregrado',
+  ESTUDIANTE_POSGRADO: 'Estudiante de posgrado',
+  EGRESADO: 'Egresado'
+};
+
 export const EDITORIAL_STATUS: Record<string, string> = {
   BORRADOR: 'Borrador',
   EN_REVISION: 'En revisión',

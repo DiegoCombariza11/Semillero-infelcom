@@ -20,6 +20,15 @@ public record ActualizarMiPerfilRequest(
     string? Bio, string? Foto, bool MostrarCorreo, string? Telefono, string? CorreoPersonal,
     string? GithubUrl, string? OrcidUrl, string? PortafolioUrl);
 
+public record GuardarMiembroRequest(
+    string Nombres, string Apellidos, string CorreoInstitucional, TipoVinculacion TipoVinculacion,
+    string? ProgramaAcademico, string? Bio, string? Foto, bool MostrarCorreo);
+
+public record MiembroAdminDto(
+    int Id, string Nombres, string Apellidos, string Slug, string CorreoInstitucional,
+    TipoVinculacion TipoVinculacion, EstadoMiembro Estado, string? ProgramaAcademico, string? Bio,
+    string? Foto, bool MostrarCorreo, bool EsCoordinador, bool Eliminado);
+
 public record CrearMiembroRequest(
     string Nombres, string Apellidos, string CorreoInstitucional, TipoVinculacion TipoVinculacion,
     string? ProgramaAcademico, bool CrearCuenta, string? Password);

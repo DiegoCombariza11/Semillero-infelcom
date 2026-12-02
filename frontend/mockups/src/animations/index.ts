@@ -27,3 +27,7 @@ export const stopHud = (): void => {
 export const refreshHud = (): void => {
   loaded?.refreshHudMotion();
 };
+
+export const animateBatch = (selector: string): void => {
+  loaded?.animateBatchMotion(selector);
+};

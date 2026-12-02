@@ -1197,3 +1197,197 @@ a.catalog-card:focus-visible .catalog-card-media img {
   display: inline-block;
   font-variant-numeric: tabular-nums;
 }
+
+/* ==========================================================================
+   CAPA HUD — variante clara (secciones light con data-hud-variant="light")
+   ========================================================================== */
+.hud-layer--light .hud-grid {
+  background-image:
+    linear-gradient(rgb(var(--hud-bg-rgb) / .06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--hud-bg-rgb) / .06) 1px, transparent 1px),
+    linear-gradient(rgb(var(--hud-bg-rgb) / .03) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--hud-bg-rgb) / .03) 1px, transparent 1px);
+}
+.hud-layer--light .hud-corner { border-color: rgb(var(--hud-bg-rgb) / .35); }
+.hud-layer--light .hud-readout { color: rgb(var(--hud-bg-rgb) / .55); }
+
+/* Divisor sutil entre secciones oscuras consecutivas */
+.hud-divider {
+  position: relative;
+  height: 1px;
+  background: rgb(var(--hud-cyan-rgb) / .18);
+  background-color: var(--hud-bg);
+}
+.hud-divider span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 2px 12px;
+  background: var(--hud-bg);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  color: rgb(var(--hud-cyan-rgb) / .6);
+}
+
+/* ==========================================================================
+   ESQUINAS HUD REUTILIZABLES EN TARJETAS (aparecen al pasar el puntero)
+   ========================================================================== */
+.feature-card, .member-card { position: relative; }
+.feature-card > .hud-corner, .member-card > .hud-corner {
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.feature-card > .hud-corner-tl, .member-card > .hud-corner-tl { top: 10px; left: 10px; }
+.feature-card > .hud-corner-tr, .member-card > .hud-corner-tr { top: 10px; right: 10px; }
+.feature-card > .hud-corner-bl, .member-card > .hud-corner-bl { bottom: 10px; left: 10px; }
+.feature-card > .hud-corner-br, .member-card > .hud-corner-br { bottom: 10px; right: 10px; }
+.feature-card:hover > .hud-corner, .member-card:hover > .hud-corner { opacity: 1; }
+
+/* ==========================================================================
+   NOSOTROS — paneles de datos + órbita HUD
+   ========================================================================== */
+.feature-index {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  color: var(--hud-bg);
+  margin-bottom: 0.5rem;
+}
+.feature-index::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--hud-cyan);
+  box-shadow: 0 0 8px rgb(var(--hud-cyan-rgb) / .7);
+}
+
+.feature-card {
+  border-color: rgb(var(--hud-bg-rgb) / .10);
+  overflow: hidden;
+}
+
+.feature-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--hud-cyan-rgb) / .12), transparent 45%);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+  pointer-events: none;
+}
+.feature-card:hover::after { opacity: 1; }
+
+/* El icono pasa a ser una celda HUD cuadrada con borde cian */
+.feature-icon {
+  border-radius: var(--radius-sm);
+  background-color: rgb(var(--hud-bg-rgb) / .05);
+  border: 1px solid rgb(var(--hud-cyan-rgb) / .45);
+  color: var(--hud-bg);
+  box-shadow: 0 0 10px rgb(var(--hud-cyan-rgb) / .18);
+}
+
+.hud-orbit {
+  display: block;
+  margin-top: 32px;
+  max-width: 100%;
+}
+
+@media (max-width: 900px) {
+  .hud-orbit { display: none; }
+}
+
+/* ==========================================================================
+   INVESTIGADORES — tarjeta "identificación HUD" sobre fondo oscuro
+   ========================================================================== */
+#investigadores .section-head h2 { color: var(--uptc-white); }
+
+.member-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+}
+.member-card-index { color: rgb(var(--hud-cyan-rgb) / .75); }
+.member-card-type { color: rgb(var(--hud-cyan-rgb) / .6); text-align: right; }
+.member-card-type--docente { color: var(--hud-gold); }
+
+.member-photo-wrap { position: relative; width: 112px; margin: 0 auto 1rem; }
+.member-photo-wrap::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border: 1px dashed rgb(var(--hud-cyan-rgb) / .5);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.member-card:hover .member-photo-wrap::before {
+  opacity: 1;
+  animation: hud-orbit-spin 14s linear infinite;
+}
+@keyframes hud-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+.member-photo-wrap .member-photo { margin: 0; width: 100%; }
+
+#investigadores .member-card {
+  background: rgb(var(--white-rgb) / .04);
+  border: 1px solid rgb(var(--hud-cyan-rgb) / .16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: none;
+  text-align: left;
+  overflow: hidden;
+}
+#investigadores .member-card:hover {
+  border-color: rgb(var(--hud-gold-rgb) / .5);
+  box-shadow: 0 14px 36px rgb(var(--hud-bg-rgb) / .6), 0 0 24px rgb(var(--hud-gold-rgb) / .12);
+}
+
+#investigadores .member-card h4 { color: var(--uptc-white); }
+#investigadores .member-card .member-program { color: var(--gray-300); }
+#investigadores .member-bio {
+  color: var(--gray-300);
+  font-size: 0.9rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Iniciales en cian oscuro cuando el miembro no tiene foto */
+#investigadores .member-initials {
+  background: rgb(var(--hud-cyan-rgb) / .08);
+  color: var(--hud-cyan);
+}
+
+/* Brillo que sigue al puntero (mismo patrón que las tarjetas del catálogo) */
+#investigadores .member-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--hud-cyan-rgb) / .16), transparent 45%);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+  pointer-events: none;
+}
+#investigadores .member-card:hover::after { opacity: 1; }
+
+/* Con tilt activo, gsap controla la transformación en vez del hover CSS */
+.has-tilt .member-card:hover,
+.has-tilt .feature-card:hover {
+  transform: none;
+}

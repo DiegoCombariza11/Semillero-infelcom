@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { apiProject } from './fixtures';
-import { projectCard } from '../pages/Home';
+import { memberCard, projectCard } from '../pages/Home';
+import type { PublicMember } from '../api';
 import { Marquee, MARQUEE_ITEMS } from '../components/Marquee';
 
 // jsdom no implementa matchMedia: se simula movimiento reducido activo.
@@ -27,6 +28,42 @@ describe('projectCard', () => {
     const host = document.createElement('div');
     host.innerHTML = projectCard(apiProject());
     expect(host.querySelector('.catalog-card-index')!.textContent).toBe('01 / PROYECTO');
+  });
+});
+
+describe('memberCard', () => {
+  const member = (overrides: Partial<PublicMember> = {}): PublicMember => ({
+    id: 1, nombres: 'Ana', apellidos: 'Gómez', slug: 'ana-gomez',
+    tipoVinculacion: 'ESTUDIANTE_PREGRADO', programaAcademico: 'Ingeniería de Sistemas',
+    bio: 'Bio de prueba.', foto: null, ...overrides
+  });
+  const render = (m: PublicMember, i = 0) => {
+    const host = document.createElement('div');
+    host.innerHTML = memberCard(m, i);
+    return host;
+  };
+
+  it('numera la tarjeta como INV.NN', () => {
+    expect(render(member(), 2).querySelector('.member-card-index')!.textContent).toBe('INV.03');
+  });
+
+  it('escapa datos del API en nombre y bio', () => {
+    const XSS = '<img src=x onerror=alert(1)>';
+    const host = render(member({ nombres: XSS, bio: XSS }));
+    expect(host.innerHTML).not.toContain('<img src=x');
+    expect(host.querySelector('h4')!.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+
+  it('solo renderiza <img> cuando hay foto con una URL segura', () => {
+    const sinFoto = render(member({ foto: null }));
+    expect(sinFoto.querySelector('img')).toBeNull();
+    expect(sinFoto.querySelector('.member-initials')!.textContent).toBe('AG');
+
+    const conFoto = render(member({ foto: '/uploads/abc.jpg' }));
+    expect(conFoto.querySelector('img')).not.toBeNull();
+
+    const peligrosa = render(member({ foto: 'javascript:alert(1)' }));
+    expect(peligrosa.querySelector('img')).toBeNull();
   });
 });
 
