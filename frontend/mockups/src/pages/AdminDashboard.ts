@@ -1,12 +1,13 @@
 import {
-  ApiError, archiveProject, approveProject, createProject, deleteProject, getAdminProject, getMe, getMyProjects,
-  isLoggedIn, listAdminProjects, listCatalog, listModeration, logout, publishProject, rejectProject,
-  submitForReview, unarchiveProject, updatePresentation, updateProject, uploadMedia,
-  type ApiAdminProject, type CatalogItem, type EstadoDesarrollo, type Me
+  ApiError, archiveProject, approveProject, createMember, createProject, deleteMember, deleteProject,
+  getAdminProject, getMe, getMyProjects, isLoggedIn, listAdminMembers, listAdminProjects, listCatalog,
+  listModeration, logout, publishProject, rejectProject, restoreMember, submitForReview,
+  unarchiveProject, updateMember, updatePresentation, updateProject, uploadMedia,
+  type AdminMember, type ApiAdminProject, type CatalogItem, type EstadoDesarrollo, type Me
 } from '../api';
-import { DEVELOPMENT_STATUS, EDITORIAL_STATUS, PLACEHOLDER_COVER, escapeHtml, safeUrl } from '../utils';
+import { DEVELOPMENT_STATUS, EDITORIAL_STATUS, MEMBER_LINK_TYPE, PLACEHOLDER_COVER, escapeHtml, safeUrl } from '../utils';
 
-type View = 'dashboard' | 'proyectos' | 'moderacion' | 'editor';
+type View = 'dashboard' | 'proyectos' | 'moderacion' | 'editor' | 'investigadores' | 'miembro-editor';
 
 interface Catalogs {
   tipos: CatalogItem[];
@@ -41,7 +42,14 @@ const ICON = {
   total: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>',
   clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
   check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
-  x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>'
+  x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>'
+};
+
+const MEMBER_STATE: Record<string, string> = {
+  ACTIVO: 'Activo',
+  EGRESADO: 'Egresado',
+  INACTIVO: 'Inactivo'
 };
 
 const STATUS_CLASS: Record<string, string> = {
@@ -76,12 +84,18 @@ export const renderAdminDashboard = async (container: HTMLDivElement) => {
   let catalogs: Catalogs = { tipos: [], motores: [], dispositivos: [], areas: [] };
   let editing: ApiAdminProject | null = null;
   let gallery: GalleryDraft[] = [];
+  let members: AdminMember[] = [];
+  let includeDeletedMembers = false;
+  let editingMember: AdminMember | null = null;
+  let memberFoto: string | null = null;
+  let programas: CatalogItem[] = [];
   let searchTerm = '';
   let notice: { type: 'ok' | 'error'; text: string } | null = null;
 
   const loadData = async () => {
     projects = isCoordinator ? await listAdminProjects() : await getMyProjects();
     moderation = isCoordinator ? await listModeration() : [];
+    members = isCoordinator ? (await listAdminMembers(includeDeletedMembers)).items : [];
   };
 
   const run = async (action: () => Promise<unknown>, success: string) => {
@@ -228,6 +242,157 @@ export const renderAdminDashboard = async (container: HTMLDivElement) => {
           </article>`).join('')}
       </div>`}
     </section>`;
+
+  // ---------- Investigadores (coordinador) ----------
+
+  const memberRows = (list: AdminMember[]) => list.length === 0
+    ? '<tr><td colspan="6" class="table-empty">No hay investigadores para mostrar.</td></tr>'
+    : list.map(m => {
+        const foto = safeUrl(m.foto);
+        const initials = `${m.nombres.charAt(0)}${m.apellidos.charAt(0)}`.toUpperCase();
+        const badges = [
+          m.esCoordinador ? '<span class="tag tag-gold">Coordinador</span>' : '',
+          m.eliminado ? '<span class="status-badge status-archived">Eliminado</span>' : ''
+        ].join('');
+        return `
+        <tr class="${m.eliminado ? 'member-row-deleted' : ''}">
+          <td>
+            <div class="project-name-cell">
+              ${foto
+                ? `<img class="member-thumb" src="${escapeHtml(foto)}" alt="" />`
+                : `<div class="member-thumb member-thumb-initials bg-yellow">${escapeHtml(initials)}</div>`}
+              <div>
+                <span class="project-title-cell">${escapeHtml(`${m.nombres} ${m.apellidos}`)} ${badges}</span>
+                <span class="project-slug-cell">/${escapeHtml(m.slug)}</span>
+              </div>
+            </div>
+          </td>
+          <td>${escapeHtml(MEMBER_LINK_TYPE[m.tipoVinculacion] ?? m.tipoVinculacion)}</td>
+          <td>${escapeHtml(m.programaAcademico ?? '—')}</td>
+          <td>${m.mostrarCorreo ? escapeHtml(m.correoInstitucional) : '<span class="project-slug-cell">Oculto en el portal</span>'}</td>
+          <td>${m.eliminado ? '—' : escapeHtml(MEMBER_STATE[m.estado] ?? m.estado)}</td>
+          <td>
+            <div class="table-actions">
+              ${m.eliminado
+                ? `<button class="btn-icon text-green" title="Restaurar" data-member-action="restore" data-id="${m.id}">${svg(ICON.check, 16)}</button>`
+                : `
+                  <button class="btn-icon text-blue" title="Editar" data-member-action="edit" data-id="${m.id}">${svg(ICON.edit, 16)}</button>
+                  <button class="btn-icon text-red" title="${m.esCoordinador ? 'No se puede eliminar al coordinador' : 'Eliminar'}" data-member-action="delete" data-id="${m.id}" ${m.esCoordinador ? 'disabled' : ''}>${svg(ICON.trash, 16)}</button>`}
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+  const investigadoresView = () => `
+    <section class="admin-projects">
+      <div class="admin-projects-header">
+        <h2>Investigadores del portal</h2>
+        <label class="members-show-deleted">
+          <input type="checkbox" id="show-deleted" ${includeDeletedMembers ? 'checked' : ''} />
+          Mostrar eliminados
+        </label>
+      </div>
+      <div class="table-container">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Investigador</th>
+              <th>Vinculación</th>
+              <th>Programa</th>
+              <th>Correo</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>${memberRows(members)}</tbody>
+        </table>
+      </div>
+    </section>`;
+
+  const memberPhotoField = () => {
+    const m = editingMember;
+    const foto = safeUrl(memberFoto);
+    const initials = m ? `${m.nombres.charAt(0)}${m.apellidos.charAt(0)}`.toUpperCase() : '?';
+    return `
+      ${foto
+        ? `<img id="member-photo-preview" class="member-photo-preview" src="${escapeHtml(foto)}" alt="Vista previa de la foto" />`
+        : `<div id="member-photo-preview" class="member-photo-preview member-photo-initials" aria-hidden="true">${escapeHtml(initials)}</div>`}
+      <div class="media-field-inputs">
+        <label class="btn-outline file-button" id="member-photo-label">Subir foto<input type="file" accept="image/jpeg,image/png,image/webp" data-upload="foto" hidden /></label>
+        ${foto ? `<button type="button" class="btn-outline btn-danger" id="btn-quitar-foto">Quitar foto</button>` : ''}
+      </div>
+      <span class="field-hint">JPG, PNG o WEBP de hasta 5 MB.</span>`;
+  };
+
+  // Repinta solo el bloque de la foto sin re-renderizar el formulario (los demás
+  // campos podrían tener texto aún sin guardar).
+  const refreshMemberPhoto = () => {
+    const field = container.querySelector('#member-photo-field');
+    if (!field) return;
+    field.innerHTML = memberPhotoField();
+    bindMemberPhotoEvents();
+  };
+
+  const memberEditorView = () => {
+    const m = editingMember;
+    const value = (v: string | null | undefined) => escapeHtml(v ?? '');
+    return `
+      <form id="member-form" class="editor-form" novalidate>
+        <div class="editor-grid">
+          <div class="editor-main">
+            <div class="settings-card">
+              <h3>Información del investigador</h3>
+              <div class="form-group">
+                <label for="m-nombres">Nombres *</label>
+                <input id="m-nombres" name="nombres" type="text" maxlength="150" required value="${value(m?.nombres)}" />
+              </div>
+              <div class="form-group">
+                <label for="m-apellidos">Apellidos *</label>
+                <input id="m-apellidos" name="apellidos" type="text" maxlength="150" required value="${value(m?.apellidos)}" />
+              </div>
+              <div class="form-group">
+                <label for="m-correo">Correo institucional *</label>
+                <input id="m-correo" name="correoInstitucional" type="email" maxlength="150" required value="${value(m?.correoInstitucional)}" placeholder="nombre@uptc.edu.co" />
+              </div>
+              <div class="form-group">
+                <label for="m-vinculacion">Tipo de vinculación *</label>
+                <select id="m-vinculacion" name="tipoVinculacion" class="form-select">
+                  ${Object.entries(MEMBER_LINK_TYPE).map(([k, label]) => `<option value="${k}" ${m?.tipoVinculacion === k ? 'selected' : ''}>${label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="m-programa">Programa académico</label>
+                <input id="m-programa" name="programaAcademico" type="text" maxlength="150" list="programas-list" value="${value(m?.programaAcademico)}" />
+                <datalist id="programas-list">${programas.map(p => `<option value="${escapeHtml(p.nombre)}"></option>`).join('')}</datalist>
+              </div>
+              <div class="form-group">
+                <label for="m-bio">Bio <span class="field-hint" id="bio-count">${(m?.bio ?? '').length}/2000</span></label>
+                <textarea id="m-bio" name="bio" rows="5" maxlength="2000">${value(m?.bio)}</textarea>
+              </div>
+              <div class="form-group toggle-group">
+                <label class="toggle-switch">
+                  <input type="checkbox" name="mostrarCorreo" ${m?.mostrarCorreo ? 'checked' : ''}>
+                  <span class="slider round"></span>
+                </label>
+                <span>Mostrar correo en el portal</span>
+              </div>
+            </div>
+          </div>
+
+          <aside class="editor-side">
+            <div class="settings-card">
+              <h3>Foto</h3>
+              <div class="member-photo-field" id="member-photo-field">${memberPhotoField()}</div>
+            </div>
+          </aside>
+        </div>
+        <p id="form-error" class="admin-notice admin-notice-error hidden" role="alert"></p>
+        <div class="editor-footer">
+          <button type="button" class="btn-outline" data-view="investigadores">Cancelar</button>
+          <button type="submit" class="btn-primary">${m ? 'Guardar cambios' : 'Crear investigador'}</button>
+        </div>
+      </form>`;
+  };
 
   const checkboxGroup = (name: string, items: CatalogItem[], selected: number[]) => `
     <div class="checkbox-grid">
@@ -386,15 +551,24 @@ export const renderAdminDashboard = async (container: HTMLDivElement) => {
       case 'editor': return editing
         ? { title: 'Editar proyecto', desc: editing.publico.titulo }
         : { title: 'Nuevo proyecto', desc: 'Completa la información que se mostrará en el portal.' };
+      case 'investigadores': return { title: 'Investigadores', desc: 'Agrega, edita o elimina a los investigadores que aparecen en el portal.' };
+      case 'miembro-editor': return editingMember
+        ? { title: 'Editar investigador', desc: `${editingMember.nombres} ${editingMember.apellidos}` }
+        : { title: 'Nuevo investigador', desc: 'Completa la información que se mostrará en el portal.' };
     }
   };
 
   const renderViewContent = () => {
+    // Estas vistas solo existen para el coordinador: un integrante nunca las ve.
+    if (!isCoordinator && (currentView === 'investigadores' || currentView === 'miembro-editor'))
+      return dashboardView();
     switch (currentView) {
       case 'dashboard': return dashboardView();
       case 'proyectos': return projectsTable(projects, isCoordinator ? 'Todos los proyectos' : 'Mis proyectos');
       case 'moderacion': return moderationView();
       case 'editor': return editorView();
+      case 'investigadores': return investigadoresView();
+      case 'miembro-editor': return memberEditorView();
     }
   };
 
@@ -430,6 +604,7 @@ export const renderAdminDashboard = async (container: HTMLDivElement) => {
             ${navItem('dashboard', ICON.dashboard, 'Dashboard')}
             ${navItem('proyectos', ICON.projects, isCoordinator ? 'Repositorio Proyectos' : 'Mis Proyectos')}
             ${isCoordinator ? navItem('moderacion', ICON.review, 'Moderación', moderation.length) : ''}
+            ${isCoordinator ? navItem('investigadores', ICON.users, 'Investigadores') : ''}
           </nav>
           <div class="admin-logout">
             <a href="/" data-link class="admin-nav-item">${svg(ICON.portal)}<span>Ver portal</span></a>
@@ -445,7 +620,10 @@ export const renderAdminDashboard = async (container: HTMLDivElement) => {
               <p class="text-gray animate-fade-up" style="animation-delay: 0.1s;">${escapeHtml(desc)}</p>
             </div>
             <div class="header-actions">
-              ${currentView !== 'editor' ? `<button class="btn-primary" id="btn-crear-proyecto">${svg(ICON.plus, 16)} Nuevo Proyecto</button>` : ''}
+              ${currentView !== 'editor' && currentView !== 'miembro-editor' && currentView !== 'investigadores'
+                ? `<button class="btn-primary" id="btn-crear-proyecto">${svg(ICON.plus, 16)} Nuevo Proyecto</button>` : ''}
+              ${currentView === 'investigadores'
+                ? `<button class="btn-primary" id="btn-crear-miembro">${svg(ICON.plus, 16)} Nuevo investigador</button>` : ''}
             </div>
           </header>
 
@@ -518,6 +696,104 @@ export const renderAdminDashboard = async (container: HTMLDivElement) => {
         if (!confirm(`¿Eliminar «${name}»? Desaparecerá del portal y del panel.`)) return;
         return run(() => deleteProject(id), `«${name}» eliminado.`);
     }
+  };
+
+  const openMemberEditor = (id: number | null) => {
+    editingMember = id === null ? null : members.find(m => m.id === id) ?? null;
+    memberFoto = editingMember?.foto ?? null;
+    currentView = 'miembro-editor';
+    renderApp();
+    window.scrollTo(0, 0);
+  };
+
+  const handleMemberAction = async (action: string, id: number) => {
+    const member = members.find(m => m.id === id);
+    const name = member ? `${member.nombres} ${member.apellidos}` : 'el investigador';
+    switch (action) {
+      case 'edit': return openMemberEditor(id);
+      case 'restore': return run(() => restoreMember(id), `«${name}» restaurado.`);
+      case 'delete':
+        if (!confirm(`¿Eliminar a «${name}»? Dejará de aparecer en el portal, pero podrás restaurarlo después.`)) return;
+        return run(() => deleteMember(id), `«${name}» eliminado.`);
+    }
+  };
+
+  const saveMember = async (form: HTMLFormElement) => {
+    const data = new FormData(form);
+    const text = (key: string) => String(data.get(key) ?? '').trim() || null;
+    const errorBox = form.querySelector<HTMLParagraphElement>('#form-error')!;
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const showError = (message: string) => {
+      errorBox.textContent = message;
+      errorBox.classList.remove('hidden');
+      errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    const payload = {
+      nombres: text('nombres') ?? '',
+      apellidos: text('apellidos') ?? '',
+      correoInstitucional: text('correoInstitucional') ?? '',
+      tipoVinculacion: text('tipoVinculacion') ?? 'ESTUDIANTE_PREGRADO',
+      programaAcademico: text('programaAcademico'),
+      bio: text('bio'),
+      foto: memberFoto,
+      mostrarCorreo: data.get('mostrarCorreo') === 'on'
+    };
+    if (!payload.nombres || !payload.apellidos) return showError('Nombres y apellidos son obligatorios.');
+    if (!payload.correoInstitucional) return showError('El correo institucional es obligatorio.');
+
+    button.disabled = true;
+    errorBox.classList.add('hidden');
+    try {
+      if (editingMember) await updateMember(editingMember.id, payload);
+      else await createMember(payload);
+    } catch (error) {
+      button.disabled = false;
+      if (error instanceof ApiError && error.status === 401) return goTo('/login');
+      return showError((error as Error).message);
+    }
+
+    notice = { type: 'ok', text: editingMember ? `«${payload.nombres} ${payload.apellidos}» actualizado.` : `«${payload.nombres} ${payload.apellidos}» agregado al portal.` };
+    editingMember = null;
+    currentView = 'investigadores';
+    await loadData().catch(() => undefined);
+    renderApp();
+  };
+
+  const handleMemberPhotoUpload = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const label = container.querySelector('#member-photo-label');
+    const errorBox = container.querySelector<HTMLParagraphElement>('#form-error');
+    if (file.size > 5 * 1024 * 1024) {
+      if (errorBox) {
+        errorBox.textContent = 'La foto no puede superar los 5 MB.';
+        errorBox.classList.remove('hidden');
+      }
+      return;
+    }
+    const original = label?.firstChild?.textContent ?? '';
+    if (label?.firstChild) label.firstChild.textContent = 'Subiendo…';
+    try {
+      const { url } = await uploadMedia(file);
+      memberFoto = url;
+      refreshMemberPhoto();
+    } catch (error) {
+      if (errorBox) {
+        errorBox.textContent = (error as Error).message;
+        errorBox.classList.remove('hidden');
+      }
+      if (label?.firstChild) label.firstChild.textContent = original;
+    }
+  };
+
+  // Eventos del bloque de foto (se reatan cada vez que refreshMemberPhoto repinta).
+  const bindMemberPhotoEvents = () => {
+    container.querySelector<HTMLInputElement>('input[data-upload="foto"]')
+      ?.addEventListener('change', e => void handleMemberPhotoUpload(e.target as HTMLInputElement));
+    container.querySelector('#btn-quitar-foto')
+      ?.addEventListener('click', () => { memberFoto = null; refreshMemberPhoto(); });
   };
 
   const readIds = (form: HTMLFormElement, name: string) =>
@@ -643,6 +919,7 @@ export const renderAdminDashboard = async (container: HTMLDivElement) => {
         e.preventDefault();
         currentView = (item.dataset.view as View) || 'dashboard';
         editing = null;
+        editingMember = null;
         renderApp();
       });
     });
@@ -654,6 +931,35 @@ export const renderAdminDashboard = async (container: HTMLDivElement) => {
     });
 
     container.querySelector('#btn-crear-proyecto')?.addEventListener('click', () => void openEditor(null));
+    container.querySelector('#btn-crear-miembro')?.addEventListener('click', () => openMemberEditor(null));
+
+    container.querySelector<HTMLInputElement>('#show-deleted')?.addEventListener('change', e => {
+      includeDeletedMembers = (e.target as HTMLInputElement).checked;
+      void run(() => listAdminMembers(includeDeletedMembers).then(r => { members = r.items; }),
+        includeDeletedMembers ? 'Mostrando también los eliminados.' : 'Ocultando los eliminados.');
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('button[data-member-action]').forEach(button => {
+      button.addEventListener('click', () => {
+        button.disabled = true;
+        void handleMemberAction(button.dataset.memberAction!, Number(button.dataset.id)).finally(() => {
+          if (button.isConnected) button.disabled = false;
+        });
+      });
+    });
+
+    const memberForm = container.querySelector<HTMLFormElement>('#member-form');
+    if (memberForm) {
+      memberForm.addEventListener('submit', e => {
+        e.preventDefault();
+        void saveMember(memberForm);
+      });
+      memberForm.querySelector<HTMLTextAreaElement>('#m-bio')?.addEventListener('input', e => {
+        const counter = memberForm.querySelector('#bio-count');
+        if (counter) counter.textContent = `${(e.target as HTMLTextAreaElement).value.length}/2000`;
+      });
+      bindMemberPhotoEvents();
+    }
 
     container.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach(button => {
       button.addEventListener('click', () => {
@@ -707,10 +1013,12 @@ export const renderAdminDashboard = async (container: HTMLDivElement) => {
   // ---------- Arranque ----------
   container.innerHTML = '<div class="page-message"><p>Cargando panel…</p></div>';
   try {
-    const [tipos, motores, dispositivos, areas] = await Promise.all([
-      listCatalog('tipos-realidad'), listCatalog('motores'), listCatalog('dispositivos'), listCatalog('areas'), loadData()
+    const [tipos, motores, dispositivos, areas, programasCatalogo] = await Promise.all([
+      listCatalog('tipos-realidad'), listCatalog('motores'), listCatalog('dispositivos'), listCatalog('areas'),
+      listCatalog('programas'), loadData()
     ]);
     catalogs = { tipos, motores, dispositivos, areas };
+    programas = programasCatalogo;
   } catch (error) {
     notice = { type: 'error', text: (error as Error).message };
   }

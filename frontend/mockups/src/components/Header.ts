@@ -27,7 +27,7 @@ export const Header = ({ overlay = false }: { overlay?: boolean } = {}): string 
           </ul>
           <a href="${isLoggedIn() ? '/admin' : '/login'}" data-link class="btn-acceso">
             ${icon('user', 16)}
-            ${isLoggedIn() ? 'Panel' : 'Acceso'}
+            <span class="scramble-label">${isLoggedIn() ? 'Panel' : 'Acceso'}</span>
           </a>
         </nav>
 

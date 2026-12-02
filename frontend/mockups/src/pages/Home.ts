@@ -2,17 +2,14 @@ import { Header, initHeader } from '../components/Header'
 import { Footer } from '../components/Footer'
 import { DevelopmentTeam } from '../components/DevelopmentTeam'
 import { HeroCarousel, initHeroCarousel } from '../components/HeroCarousel'
+import { Marquee } from '../components/Marquee'
 import { initReveal } from '../components/reveal'
 import { icon } from '../components/icons'
-import { listCatalog, listMembers, listProjects, type ApiProject, type CatalogItem } from '../api'
-import { DEVELOPMENT_STATUS, PLACEHOLDER_COVER, escapeHtml, safeUrl } from '../utils'
+import { startHud, refreshHud, animateBatch } from '../animations'
+import { listCatalog, listMembers, listProjects, type ApiProject, type CatalogItem, type PublicMember } from '../api'
+import { DEVELOPMENT_STATUS, MEMBER_LINK_TYPE, PLACEHOLDER_COVER, escapeHtml, safeUrl } from '../utils'
 
-const VINCULACION: Record<string, string> = {
-  DOCENTE: 'Docente',
-  ESTUDIANTE_PREGRADO: 'Estudiante de pregrado',
-  ESTUDIANTE_POSGRADO: 'Estudiante de posgrado',
-  EGRESADO: 'Egresado'
-};
+const VINCULACION = MEMBER_LINK_TYPE;
 
 /**
  * Cifras de la tarjeta de estadísticas del Home, en el orden en que se muestran.
@@ -45,13 +42,14 @@ const PUBLICATIONS = [
   }
 ];
 
-export const projectCard = (project: ApiProject): string => `
+export const projectCard = (project: ApiProject, index = 0): string => `
   <a href="/proyecto?slug=${encodeURIComponent(project.slug)}" data-link class="catalog-card">
     <div class="catalog-card-media">
       <img src="${escapeHtml(safeUrl(project.imagenPortadaUrl) || PLACEHOLDER_COVER)}" alt="${escapeHtml(project.titulo)}" loading="lazy" />
       ${project.destacado ? '<span class="catalog-card-flag">Destacado</span>' : ''}
     </div>
     <div class="catalog-card-body">
+      <span class="catalog-card-index">${String(index + 1).padStart(2, '0')} / PROYECTO</span>
       <div class="catalog-card-tags">
         ${project.tiposRealidad.map(tipo => `<span class="tag tag-gold">${escapeHtml(tipo)}</span>`).join('')}
         <span class="tag">${escapeHtml(DEVELOPMENT_STATUS[project.estadoDesarrollo] ?? project.estadoDesarrollo)}</span>
@@ -59,7 +57,7 @@ export const projectCard = (project: ApiProject): string => `
       <h3>${escapeHtml(project.titulo)}</h3>
       <p>${escapeHtml(project.resumen ?? '')}</p>
       ${project.dispositivos.length ? `<p class="catalog-card-devices">${escapeHtml([...project.motores, ...project.dispositivos].join(' · '))}</p>` : ''}
-      <span class="catalog-card-link">Ver proyecto ${icon('arrow-right', 16)}</span>
+      <span class="catalog-card-link"><span class="scramble-label">Ver proyecto</span> ${icon('arrow-right', 16)}</span>
     </div>
   </a>
 `;
@@ -73,6 +71,7 @@ export const renderHome = (container: HTMLDivElement) => {
     ${Header({ overlay: true })}
     <main>
       ${HeroCarousel()}
+      ${Marquee()}
 
       <!-- El semillero en cifras -->
       <section class="stats" aria-label="El semillero en cifras">
@@ -88,24 +87,52 @@ export const renderHome = (container: HTMLDivElement) => {
       </section>
 
       <!-- Nosotros -->
-      <section id="nosotros" class="section section--light">
+      <section id="nosotros" class="section section--light" data-hud="NOSOTROS" data-hud-variant="light">
         <div class="container about-grid">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <p class="eyebrow">Nosotros</p>
             <h2>¿Quiénes Somos?</h2>
             <p class="lead">Somos un equipo multidisciplinario de la UPTC, enfocado en investigar, desarrollar y aplicar tecnologías inmersivas. Buscamos resolver problemas del entorno mediante simuladores, experiencias interactivas y visualización 3D avanzada.</p>
+            <!-- Órbita decorativa estilo HUD; hudMotion la dibuja al entrar y rota el arco -->
+            <svg class="hud-orbit" viewBox="0 0 220 220" width="220" height="220" aria-hidden="true">
+              <circle class="hud-orbit-ring" data-draw cx="110" cy="110" r="96" fill="none" stroke="rgb(var(--hud-bg-rgb) / .25)" stroke-width="1" />
+              <circle class="hud-orbit-ring" data-draw cx="110" cy="110" r="70" fill="none" stroke="rgb(var(--hud-bg-rgb) / .25)" stroke-width="1" stroke-dasharray="4 6" />
+              <circle class="hud-orbit-ring" data-draw cx="110" cy="110" r="44" fill="none" stroke="rgb(var(--hud-bg-rgb) / .25)" stroke-width="1" />
+              <g data-draw stroke="rgb(var(--hud-bg-rgb) / .25)" stroke-width="1">
+                <line x1="110" y1="6" x2="110" y2="214" />
+                <line x1="6" y1="110" x2="214" y2="110" />
+              </g>
+              <g data-draw stroke="rgb(var(--hud-bg-rgb) / .25)" stroke-width="1">
+                ${[0, 45, 90, 135, 180, 225, 270, 315].map(a => {
+                  const rad = a * Math.PI / 180;
+                  const x1 = 110 + 96 * Math.cos(rad), y1 = 110 + 96 * Math.sin(rad);
+                  const x2 = 110 + 102 * Math.cos(rad), y2 = 110 + 102 * Math.sin(rad);
+                  return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" />`;
+                }).join('')}
+              </g>
+              <g class="hud-orbit-arc">
+                <path data-draw d="M 110 40 A 70 70 0 0 1 175 132" fill="none" stroke="var(--hud-cyan)" stroke-width="1.5" />
+                <circle cx="175" cy="132" r="3" fill="var(--hud-gold)" />
+              </g>
+            </svg>
           </div>
           <div class="about-cards" data-reveal-stagger>
             <article class="feature-card">
+              <span class="hud-corner hud-corner-tl"></span><span class="hud-corner hud-corner-tr"></span>
+              <span class="hud-corner hud-corner-bl"></span><span class="hud-corner hud-corner-br"></span>
               <span class="feature-icon">${icon('target', 22)}</span>
               <div>
+                <span class="feature-index">01 // MISIÓN</span>
                 <h3>Misión</h3>
                 <p>Fomentar la investigación y el desarrollo tecnológico en realidades extendidas dentro de la comunidad universitaria y regional, creando soluciones innovadoras.</p>
               </div>
             </article>
             <article class="feature-card">
+              <span class="hud-corner hud-corner-tl"></span><span class="hud-corner hud-corner-tr"></span>
+              <span class="hud-corner hud-corner-bl"></span><span class="hud-corner hud-corner-br"></span>
               <span class="feature-icon">${icon('eye', 22)}</span>
               <div>
+                <span class="feature-index">02 // VISIÓN</span>
                 <h3>Visión</h3>
                 <p>Posicionarnos como el referente principal de la UPTC en innovación y desarrollo de proyectos VR/AR/MR, aportando al progreso tecnológico de Colombia.</p>
               </div>
@@ -115,10 +142,10 @@ export const renderHome = (container: HTMLDivElement) => {
       </section>
 
       <!-- Catálogo de Proyectos -->
-      <section id="catalogo" class="section section--white">
+      <section id="catalogo" class="section section--dark" data-hud="PROYECTOS">
         <div class="container">
           <div class="catalog-head">
-            <div class="section-head" data-reveal>
+            <div class="section-head">
               <p class="eyebrow">Proyectos</p>
               <h2>Catálogo de Proyectos</h2>
             </div>
@@ -139,23 +166,27 @@ export const renderHome = (container: HTMLDivElement) => {
         </div>
       </section>
 
+      <div class="hud-divider" aria-hidden="true"><span>// 04</span></div>
+
       <!-- Investigadores -->
-      <section id="investigadores" class="section section--light">
+      <section id="investigadores" class="section section--dark" data-hud="INVESTIGACIÓN">
         <div class="container">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <p class="eyebrow">Investigación</p>
             <h2>Nuestro Equipo de Investigadores</h2>
           </div>
-          <div id="members" class="members-grid" data-reveal></div>
+          <div id="members" class="members-grid"></div>
         </div>
       </section>
+
+      <div class="hud-divider" aria-hidden="true"><span>// 05</span></div>
 
       ${DevelopmentTeam()}
 
       <!-- Publicaciones y Transferencia -->
       <section id="publicaciones" class="section section--white">
         <div class="container">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <p class="eyebrow">Publicaciones</p>
             <h2>Publicaciones y Transferencia</h2>
             <p class="lead">Artículos, ponencias y divulgación científica de nuestro semillero.</p>
@@ -175,9 +206,9 @@ export const renderHome = (container: HTMLDivElement) => {
       </section>
 
       <!-- Contacto -->
-      <section id="contacto" class="section section--dark">
+      <section id="contacto" class="section section--dark" data-hud="CONTACTO">
         <div class="container contact-grid">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <p class="eyebrow">Escríbenos</p>
             <h2>Contacto</h2>
             <p class="lead">¿Tienes dudas o te interesa unirte al semillero de VR/XR? Escríbenos y con gusto te responderemos.</p>
@@ -187,7 +218,7 @@ export const renderHome = (container: HTMLDivElement) => {
               <input name="nombre" type="text" placeholder="Nombre completo" required aria-label="Nombre completo" />
               <input name="correo" type="email" placeholder="Correo electrónico institucional" required aria-label="Correo electrónico" />
               <textarea name="mensaje" rows="4" placeholder="Mensaje..." required aria-label="Mensaje"></textarea>
-              <button type="submit" class="btn btn-primary">Enviar Mensaje</button>
+              <button type="submit" class="btn btn-primary"><span class="scramble-label">Enviar Mensaje</span></button>
             </form>
           </div>
         </div>
@@ -203,6 +234,7 @@ export const renderHome = (container: HTMLDivElement) => {
   initContactForm();
   initStats();
   initReveal();
+  startHud({ page: 'home' });
 
   if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
 };
@@ -291,9 +323,11 @@ const initCatalog = () => {
       grid.innerHTML = result.items.length === 0
         ? '<p class="catalog-empty">No hay proyectos que coincidan con la búsqueda.</p>'
         : result.items.map(projectCard).join('');
+      refreshHud();
     } catch (error) {
       if (current !== requestId) return;
       grid.innerHTML = `<p class="catalog-empty">${escapeHtml((error as Error).message || 'No fue posible cargar los proyectos desde la API.')}</p>`;
+      refreshHud();
     }
   };
 
@@ -323,6 +357,30 @@ const initCatalog = () => {
     .catch(() => { /* sin estadísticas si el API no responde: quedan en "—" */ });
 };
 
+/** Tarjeta "identificación HUD" de un investigador del directorio público. */
+export const memberCard = (member: PublicMember, index: number): string => {
+  const photo = safeUrl(member.foto);
+  const isTeacher = member.tipoVinculacion === 'DOCENTE';
+  return `
+  <article class="member-card">
+    <span class="hud-corner hud-corner-tl"></span><span class="hud-corner hud-corner-tr"></span>
+    <span class="hud-corner hud-corner-bl"></span><span class="hud-corner hud-corner-br"></span>
+    <div class="member-card-head">
+      <span class="member-card-index">INV.${String(index + 1).padStart(2, '0')}</span>
+      <span class="member-card-hairline" aria-hidden="true"></span>
+    </div>
+    <div class="member-photo-wrap">
+      ${photo
+        ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(`${member.nombres} ${member.apellidos}`)}" class="member-photo" loading="lazy" />`
+        : `<div class="member-photo member-initials" aria-hidden="true">${escapeHtml(member.nombres.charAt(0) + member.apellidos.charAt(0))}</div>`}
+    </div>
+    <h4>${escapeHtml(`${member.nombres} ${member.apellidos}`)}</h4>
+    <span class="member-card-type ${isTeacher ? 'member-card-type--docente' : ''}">${escapeHtml(VINCULACION[member.tipoVinculacion] ?? member.tipoVinculacion)}</span>
+    ${member.programaAcademico ? `<p class="member-program">${escapeHtml(member.programaAcademico)}</p>` : ''}
+    ${member.bio ? `<p class="member-bio">${escapeHtml(member.bio)}</p>` : ''}
+  </article>`;
+};
+
 const initMembers = () => {
   const target = document.querySelector<HTMLDivElement>('#members');
   if (!target) return;
@@ -331,19 +389,9 @@ const initMembers = () => {
       setStat('investigadores', result.items.length);
       target.innerHTML = result.items.length === 0
         ? '<p>Pronto publicaremos a nuestro equipo.</p>'
-        : result.items.map(member => {
-            const photo = safeUrl(member.foto);
-            const isTeacher = member.tipoVinculacion === 'DOCENTE';
-            return `
-            <div class="member-card">
-              ${photo
-                ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(member.nombres)}" class="member-photo" />`
-                : `<div class="member-photo member-initials" aria-hidden="true">${escapeHtml(member.nombres.charAt(0) + member.apellidos.charAt(0))}</div>`}
-              <h4>${escapeHtml(`${member.nombres} ${member.apellidos}`)}</h4>
-              <p class="${isTeacher ? 'member-role-lead' : ''}">${escapeHtml(VINCULACION[member.tipoVinculacion] ?? member.tipoVinculacion)}</p>
-              ${member.programaAcademico ? `<p class="member-program">${escapeHtml(member.programaAcademico)}</p>` : ''}
-            </div>`;
-          }).join('');
+        : result.items.map(memberCard).join('');
+      refreshHud();
+      animateBatch('#members .member-card');
     })
     .catch(() => { target.innerHTML = '<p>No fue posible cargar el equipo.</p>'; });
 };

@@ -32,7 +32,7 @@ export const HERO_SLIDES: HeroSlide[] = [
 export const HeroCarousel = (): string => {
   const total = HERO_SLIDES.length;
   return `
-  <section id="inicio" class="hero-carousel" aria-roledescription="carrusel" aria-label="Proyectos del semillero">
+  <section id="inicio" class="hero-carousel" data-hud="INICIO" aria-roledescription="carrusel" aria-label="Proyectos del semillero">
     <div class="hero-carousel-slides">
       ${HERO_SLIDES.map((slide, i) => `
       <div class="hero-slide${i === 0 ? ' is-active' : ''}" role="group" aria-roledescription="diapositiva" aria-label="${i + 1} de ${total}"${i === 0 ? '' : ' aria-hidden="true"'}>
@@ -50,8 +50,8 @@ export const HeroCarousel = (): string => {
       <h1>Semillero de Realidad Virtual <span class="hero-accent">(VR/XR)</span></h1>
       <p class="hero-lead">Innovando a través de realidades inmersivas, realidad aumentada, virtual y mixta para transformar el aprendizaje y la industria.</p>
       <div class="hero-actions">
-        <a href="#catalogo" class="btn btn-primary">Ver proyectos ${icon('arrow-right', 18)}</a>
-        <a href="#investigadores" class="btn btn-ghost">Conoce al equipo</a>
+        <a href="#catalogo" class="btn btn-primary"><span class="scramble-label">Ver proyectos</span> ${icon('arrow-right', 18)}</a>
+        <a href="#investigadores" class="btn btn-ghost"><span class="scramble-label">Conoce al equipo</span></a>
       </div>
     </div>
 

@@ -196,6 +196,41 @@ export const archiveProject = (id: number) => post(`/proyectos/${id}/archivar`);
 export const unarchiveProject = (id: number) => post(`/proyectos/${id}/desarchivar`);
 export const deleteProject = (id: number) => request<void>(`/admin/proyectos/${id}`, { method: 'DELETE' });
 
+// --- Gestión de investigadores (coordinador) ---
+export interface AdminMember {
+  id: number;
+  nombres: string;
+  apellidos: string;
+  slug: string;
+  correoInstitucional: string;
+  tipoVinculacion: string;
+  estado: string;
+  programaAcademico: string | null;
+  bio: string | null;
+  foto: string | null;
+  mostrarCorreo: boolean;
+  esCoordinador: boolean;
+  eliminado: boolean;
+}
+
+export interface SaveMemberRequest {
+  nombres: string;
+  apellidos: string;
+  correoInstitucional: string;
+  tipoVinculacion: string;
+  programaAcademico: string | null;
+  bio: string | null;
+  foto: string | null;
+  mostrarCorreo: boolean;
+}
+
+export const listAdminMembers = (includeDeleted = false) =>
+  request<{ items: AdminMember[] }>(`/admin/miembros?incluirEliminados=${includeDeleted}`);
+export const createMember = (payload: SaveMemberRequest) => post<AdminMember>('/admin/miembros', payload);
+export const updateMember = (id: number, payload: SaveMemberRequest) => put(`/admin/miembros/${id}`, payload);
+export const deleteMember = (id: number) => request<void>(`/admin/miembros/${id}`, { method: 'DELETE' });
+export const restoreMember = (id: number) => post(`/admin/miembros/${id}/restaurar`);
+
 export const uploadMedia = (file: File) => {
   const form = new FormData();
   form.append('archivo', file);

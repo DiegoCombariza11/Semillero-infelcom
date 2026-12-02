@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, TOKEN_KEY, getMe, readErrorMessage, toProjectViewModel, uploadMedia } from '../api';
+import {
+  ApiError, TOKEN_KEY, createMember, deleteMember, getMe, listAdminMembers, readErrorMessage,
+  restoreMember, toProjectViewModel, updateMember, uploadMedia
+} from '../api';
 import { PLACEHOLDER_COVER } from '../utils';
 import { apiProject } from './fixtures';
 
@@ -77,5 +80,71 @@ describe('request', () => {
     const error = await getMe().catch(e => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(0);
+  });
+});
+
+describe('api de investigadores (admin)', () => {
+  const payload = {
+    nombres: 'Nuevo', apellidos: 'Investigador', correoInstitucional: 'nuevo@uptc.edu.co',
+    tipoVinculacion: 'DOCENTE', programaAcademico: 'Ingeniería de Sistemas',
+    bio: 'Bio', foto: '/uploads/f.jpg', mostrarCorreo: true
+  };
+  const okResponse = () => new Response('{"items":[]}', { status: 200 });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  const lastCall = (fetchMock: ReturnType<typeof vi.fn>) => {
+    const [url, init] = fetchMock.mock.calls.at(-1)! as [string, RequestInit];
+    return { url, init };
+  };
+
+  it('listAdminMembers pide la lista sin eliminados por defecto', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    await listAdminMembers();
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toContain('/admin/miembros?incluirEliminados=false');
+    expect(init.method ?? 'GET').toBe('GET');
+  });
+
+  it('listAdminMembers(true) incluye eliminados', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    await listAdminMembers(true);
+    expect(lastCall(fetchMock).url).toContain('incluirEliminados=true');
+  });
+
+  it('createMember hace POST con el payload', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    await createMember(payload);
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toContain('/admin/miembros');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toMatchObject({ nombres: 'Nuevo', mostrarCorreo: true });
+  });
+
+  it('updateMember hace PUT al id con el payload', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await updateMember(7, payload);
+    const { url, init } = lastCall(fetchMock);
+    expect(url).toContain('/admin/miembros/7');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string)).toMatchObject({ correoInstitucional: 'nuevo@uptc.edu.co' });
+  });
+
+  it('deleteMember hace DELETE y restoreMember hace POST a /restaurar', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await deleteMember(7);
+    expect(lastCall(fetchMock).url).toContain('/admin/miembros/7');
+    expect(lastCall(fetchMock).init.method).toBe('DELETE');
+    await restoreMember(7);
+    expect(lastCall(fetchMock).url).toContain('/admin/miembros/7/restaurar');
+    expect(lastCall(fetchMock).init.method).toBe('POST');
   });
 });

@@ -9,6 +9,7 @@ import { Team } from '../components/Team'
 import { Associations } from '../components/Associations'
 import { Results, initResultsFilter } from '../components/Results'
 import { Footer } from '../components/Footer'
+import { startHud } from '../animations'
 import { ApiError, getProject, toProjectViewModel } from '../api'
 import { escapeHtml } from '../utils'
 
@@ -72,4 +73,5 @@ export const renderProjectDetail = async (container: HTMLDivElement) => {
   initLightbox(project);
   initResultsFilter(project);
   window.scrollTo(0, 0);
+  startHud({ page: 'detail' });
 };
