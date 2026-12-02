@@ -1,6 +1,9 @@
 import { Header, initHeader } from '../components/Header'
 import { Footer } from '../components/Footer'
 import { DevelopmentTeam } from '../components/DevelopmentTeam'
+import { HeroCarousel, initHeroCarousel } from '../components/HeroCarousel'
+import { initReveal } from '../components/reveal'
+import { icon } from '../components/icons'
 import { listCatalog, listMembers, listProjects, type ApiProject, type CatalogItem } from '../api'
 import { DEVELOPMENT_STATUS, PLACEHOLDER_COVER, escapeHtml, safeUrl } from '../utils'
 
@@ -10,6 +13,37 @@ const VINCULACION: Record<string, string> = {
   ESTUDIANTE_POSGRADO: 'Estudiante de posgrado',
   EGRESADO: 'Egresado'
 };
+
+/**
+ * Cifras de la tarjeta de estadísticas del Home, en el orden en que se muestran.
+ * Los valores llegan en vivo desde la API (proyectos, investigadores) y desde la
+ * lista PUBLICATIONS; para fijar un número manual basta con agregar `value` a la
+ * entrada correspondiente.
+ */
+const STATS: { key: string; label: string; value?: number }[] = [
+  { key: 'proyectos', label: 'proyectos publicados' },
+  { key: 'finalizados', label: 'experiencias finalizadas' },
+  { key: 'dispositivos', label: 'dispositivos soportados' },
+  { key: 'investigadores', label: 'investigadores' },
+  { key: 'publicaciones', label: 'publicaciones' }
+];
+
+const PUBLICATIONS = [
+  {
+    title: 'Evaluación de la usabilidad en entornos VR para medicina',
+    venue: 'Revista Colombiana de Computación, 2025.',
+    authors: 'Carlos Pérez, Laura Gómez.',
+    linkText: 'Leer Artículo (PDF)',
+    href: '#'
+  },
+  {
+    title: 'Impacto de la Realidad Aumentada en recorridos de Museos Universitarios',
+    venue: 'Congreso Internacional INFELCOM, 2024.',
+    authors: 'Equipo VR/XR.',
+    linkText: 'Ver Memoria del Evento',
+    href: '#'
+  }
+];
 
 export const projectCard = (project: ApiProject): string => `
   <a href="/proyecto?slug=${encodeURIComponent(project.slug)}" data-link class="catalog-card">
@@ -25,7 +59,7 @@ export const projectCard = (project: ApiProject): string => `
       <h3>${escapeHtml(project.titulo)}</h3>
       <p>${escapeHtml(project.resumen ?? '')}</p>
       ${project.dispositivos.length ? `<p class="catalog-card-devices">${escapeHtml([...project.motores, ...project.dispositivos].join(' · '))}</p>` : ''}
-      <span class="catalog-card-link">Ver proyecto &rarr;</span>
+      <span class="catalog-card-link">Ver proyecto ${icon('arrow-right', 16)}</span>
     </div>
   </a>
 `;
@@ -36,108 +70,126 @@ const options = (items: CatalogItem[]) =>
 export const renderHome = (container: HTMLDivElement) => {
   document.title = 'Semillero VR/XR | INFELCOM - UPTC';
   container.innerHTML = `
-    ${Header()}
+    ${Header({ overlay: true })}
     <main>
-      <!-- Hero Section del Semillero -->
-      <section id="inicio" class="hero-section" style="background: var(--uptc-dark); color: var(--uptc-white); padding: 5rem 2rem; text-align: center; position: relative; overflow: hidden;">
-        <!-- Fondo sutil de grilla o patrón para VR -->
-        <div style="position: absolute; top:0; left:0; right:0; bottom:0; background: radial-gradient(circle at center, rgba(244,196,0,0.1) 0%, rgba(36,36,36,1) 70%); z-index: 0;"></div>
-        
-        <div style="position: relative; z-index: 1;">
-          <h1 style="font-size: 3.5rem; margin-bottom: 1rem; color: var(--uptc-gold);">Semillero de Realidad Virtual (VR/XR)</h1>
-          <p style="font-size: 1.2rem; max-width: 700px; margin: 0 auto; opacity: 0.9;">
-            Grupo de Investigación INFELCOM - UPTC. Innovando a través de realidades inmersivas, realidad aumentada, virtual y mixta para transformar el aprendizaje y la industria.
-          </p>
-          <br/>
-          <a href="#catalogo" class="btn-primary" style="background: var(--uptc-gold); color: var(--uptc-black); padding: 0.8rem 1.5rem; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;">Explorar Proyectos</a>
-          <div class="hero-stats" id="hero-stats" aria-live="polite"></div>
+      ${HeroCarousel()}
+
+      <!-- El semillero en cifras -->
+      <section class="stats" aria-label="El semillero en cifras">
+        <div class="container">
+          <div class="stats-card">
+            ${STATS.map(stat => `
+              <div class="stat-item">
+                <strong class="stat-value" data-stat="${stat.key}">—</strong>
+                <span class="stat-label">${stat.label}</span>
+              </div>`).join('')}
+          </div>
         </div>
       </section>
 
       <!-- Nosotros -->
-      <section id="nosotros" style="padding: 4rem 2rem; background: var(--gray-50);">
-        <div style="max-width: 1200px; margin: 0 auto; text-align: center;">
-          <h2 style="font-size: 2.5rem; color: var(--uptc-black); margin-bottom: 2rem;">¿Quiénes Somos?</h2>
-          <p style="font-size: 1.1rem; color: var(--text-secondary); max-width: 800px; margin: 0 auto 3rem auto;">
-            Somos un equipo multidisciplinario de la UPTC, enfocado en investigar, desarrollar y aplicar tecnologías inmersivas. Buscamos resolver problemas del entorno mediante simuladores, experiencias interactivas y visualización 3D avanzada.
-          </p>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; text-align: left;">
-            <div style="background: var(--uptc-white); padding: 2rem; border-radius: 8px; border-top: 4px solid var(--uptc-gold); box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-              <h3 style="color: var(--uptc-dark);">Misión</h3>
-              <p style="color: var(--text-secondary); margin-top: 1rem;">Fomentar la investigación y el desarrollo tecnológico en realidades extendidas dentro de la comunidad universitaria y regional, creando soluciones innovadoras.</p>
-            </div>
-            <div style="background: var(--uptc-white); padding: 2rem; border-radius: 8px; border-top: 4px solid var(--uptc-gold); box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-              <h3 style="color: var(--uptc-dark);">Visión</h3>
-              <p style="color: var(--text-secondary); margin-top: 1rem;">Posicionarnos como el referente principal de la UPTC en innovación y desarrollo de proyectos VR/AR/MR, aportando al progreso tecnológico de Colombia.</p>
-            </div>
+      <section id="nosotros" class="section section--light">
+        <div class="container about-grid">
+          <div class="section-head" data-reveal>
+            <p class="eyebrow">Nosotros</p>
+            <h2>¿Quiénes Somos?</h2>
+            <p class="lead">Somos un equipo multidisciplinario de la UPTC, enfocado en investigar, desarrollar y aplicar tecnologías inmersivas. Buscamos resolver problemas del entorno mediante simuladores, experiencias interactivas y visualización 3D avanzada.</p>
+          </div>
+          <div class="about-cards" data-reveal-stagger>
+            <article class="feature-card">
+              <span class="feature-icon">${icon('target', 22)}</span>
+              <div>
+                <h3>Misión</h3>
+                <p>Fomentar la investigación y el desarrollo tecnológico en realidades extendidas dentro de la comunidad universitaria y regional, creando soluciones innovadoras.</p>
+              </div>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon">${icon('eye', 22)}</span>
+              <div>
+                <h3>Visión</h3>
+                <p>Posicionarnos como el referente principal de la UPTC en innovación y desarrollo de proyectos VR/AR/MR, aportando al progreso tecnológico de Colombia.</p>
+              </div>
+            </article>
           </div>
         </div>
       </section>
 
       <!-- Catálogo de Proyectos -->
-      <section id="catalogo" style="padding: 4rem 2rem; background: var(--uptc-white); max-width: 1200px; margin: 0 auto;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
-          <h2 style="font-size: 2.5rem; color: var(--uptc-black);">Catálogo de Proyectos</h2>
-          <form class="filtros" id="catalog-filters" role="search">
-            <input type="search" name="q" placeholder="Buscar proyecto..." aria-label="Buscar proyecto" />
-            <select name="tipoRealidad" aria-label="Tipo de realidad"><option value="">Todos los tipos</option></select>
-            <select name="area" aria-label="Área temática"><option value="">Todas las áreas</option></select>
-            <select name="estadoDesarrollo" aria-label="Estado">
-              <option value="">Cualquier estado</option>
-              ${Object.entries(DEVELOPMENT_STATUS).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
-            </select>
-          </form>
-        </div>
+      <section id="catalogo" class="section section--white">
+        <div class="container">
+          <div class="catalog-head">
+            <div class="section-head" data-reveal>
+              <p class="eyebrow">Proyectos</p>
+              <h2>Catálogo de Proyectos</h2>
+            </div>
+            <form class="filtros" id="catalog-filters" role="search">
+              <input type="search" name="q" placeholder="Buscar proyecto..." aria-label="Buscar proyecto" />
+              <select name="tipoRealidad" aria-label="Tipo de realidad"><option value="">Todos los tipos</option></select>
+              <select name="area" aria-label="Área temática"><option value="">Todas las áreas</option></select>
+              <select name="estadoDesarrollo" aria-label="Estado">
+                <option value="">Cualquier estado</option>
+                ${Object.entries(DEVELOPMENT_STATUS).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+              </select>
+            </form>
+          </div>
 
-        <!-- Grid de Proyectos -->
-        <div id="api-projects" class="catalog-grid" aria-live="polite">
-          ${'<div class="catalog-card catalog-card-skeleton"></div>'.repeat(3)}
+          <div id="api-projects" class="catalog-grid" aria-live="polite" data-reveal>
+            ${'<div class="catalog-card catalog-card-skeleton"></div>'.repeat(3)}
+          </div>
         </div>
       </section>
 
       <!-- Investigadores -->
-      <section id="investigadores" style="padding: 4rem 2rem; background: var(--gray-50);">
-        <div style="max-width: 1200px; margin: 0 auto; text-align: center;">
-          <h2 style="font-size: 2.5rem; color: var(--uptc-black); margin-bottom: 2rem;">Nuestro Equipo de Investigadores</h2>
-          <div id="members" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem;"></div>
+      <section id="investigadores" class="section section--light">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <p class="eyebrow">Investigación</p>
+            <h2>Nuestro Equipo de Investigadores</h2>
+          </div>
+          <div id="members" class="members-grid" data-reveal></div>
         </div>
       </section>
 
       ${DevelopmentTeam()}
 
       <!-- Publicaciones y Transferencia -->
-      <section id="publicaciones" style="padding: 4rem 2rem; background: var(--uptc-white);">
-        <div style="max-width: 1200px; margin: 0 auto;">
-          <h2 style="font-size: 2.5rem; color: var(--uptc-black); margin-bottom: 1rem; text-align: center;">Publicaciones y Transferencia</h2>
-          <p style="text-align: center; color: var(--text-secondary); margin-bottom: 3rem;">Artículos, ponencias y divulgación científica de nuestro semillero.</p>
-          <div style="display: flex; flex-direction: column; gap: 1.5rem;">
-            <!-- Publ 1 -->
-            <div style="padding: 1.5rem; border-left: 4px solid var(--uptc-gold); background: var(--gray-50); border-radius: 0 8px 8px 0;">
-              <h4 style="color: var(--uptc-dark); margin-bottom: 0.5rem; font-size: 1.2rem;">Evaluación de la usabilidad en entornos VR para medicina</h4>
-              <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 0.5rem;">Revista Colombiana de Computación, 2025. <em>Autores: Carlos Pérez, Laura Gómez.</em></p>
-              <a href="#" style="color: var(--info); font-weight: 600; font-size: 0.9rem;">Leer Artículo (PDF)</a>
-            </div>
-            <!-- Publ 2 -->
-            <div style="padding: 1.5rem; border-left: 4px solid var(--uptc-gold); background: var(--gray-50); border-radius: 0 8px 8px 0;">
-              <h4 style="color: var(--uptc-dark); margin-bottom: 0.5rem; font-size: 1.2rem;">Impacto de la Realidad Aumentada en recorridos de Museos Universitarios</h4>
-              <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 0.5rem;">Congreso Internacional INFELCOM, 2024. <em>Autores: Equipo VR/XR.</em></p>
-              <a href="#" style="color: var(--info); font-weight: 600; font-size: 0.9rem;">Ver Memoria del Evento</a>
-            </div>
+      <section id="publicaciones" class="section section--white">
+        <div class="container">
+          <div class="section-head" data-reveal>
+            <p class="eyebrow">Publicaciones</p>
+            <h2>Publicaciones y Transferencia</h2>
+            <p class="lead">Artículos, ponencias y divulgación científica de nuestro semillero.</p>
+          </div>
+          <div class="publications-list" data-reveal-stagger>
+            ${PUBLICATIONS.map(pub => `
+            <article class="publication-card">
+              <span class="feature-icon">${icon('file-text', 22)}</span>
+              <div>
+                <h3>${escapeHtml(pub.title)}</h3>
+                <p class="publication-meta">${escapeHtml(pub.venue)} <em>Autores: ${escapeHtml(pub.authors)}</em></p>
+                <a href="${escapeHtml(safeUrl(pub.href) || '#')}" class="publication-link">${escapeHtml(pub.linkText)} ${icon('arrow-right', 16)}</a>
+              </div>
+            </article>`).join('')}
           </div>
         </div>
       </section>
 
       <!-- Contacto -->
-      <section id="contacto" style="padding: 4rem 2rem; background: var(--uptc-dark); color: var(--uptc-white); text-align: center;">
-        <div style="max-width: 600px; margin: 0 auto;">
-          <h2 style="font-size: 2.5rem; color: var(--uptc-gold); margin-bottom: 1.5rem;">Contacto</h2>
-          <p style="margin-bottom: 2rem; opacity: 0.9;">¿Tienes dudas o te interesa unirte al semillero de VR/XR? Escríbenos y con gusto te responderemos.</p>
-          <form id="contact-form" class="contact-form" style="display: flex; flex-direction: column; gap: 1rem; text-align: left;">
-            <input name="nombre" type="text" placeholder="Nombre completo" required aria-label="Nombre completo" />
-            <input name="correo" type="email" placeholder="Correo electrónico institucional" required aria-label="Correo electrónico" />
-            <textarea name="mensaje" rows="4" placeholder="Mensaje..." required aria-label="Mensaje"></textarea>
-            <button type="submit" style="background: var(--uptc-gold); color: var(--uptc-black); padding: 0.8rem; border-radius: 4px; font-weight: bold; font-size: 1rem; margin-top: 0.5rem;">Enviar Mensaje</button>
-          </form>
+      <section id="contacto" class="section section--dark">
+        <div class="container contact-grid">
+          <div class="section-head" data-reveal>
+            <p class="eyebrow">Escríbenos</p>
+            <h2>Contacto</h2>
+            <p class="lead">¿Tienes dudas o te interesa unirte al semillero de VR/XR? Escríbenos y con gusto te responderemos.</p>
+          </div>
+          <div class="contact-card" data-reveal>
+            <form id="contact-form" class="contact-form">
+              <input name="nombre" type="text" placeholder="Nombre completo" required aria-label="Nombre completo" />
+              <input name="correo" type="email" placeholder="Correo electrónico institucional" required aria-label="Correo electrónico" />
+              <textarea name="mensaje" rows="4" placeholder="Mensaje..." required aria-label="Mensaje"></textarea>
+              <button type="submit" class="btn btn-primary">Enviar Mensaje</button>
+            </form>
+          </div>
         </div>
       </section>
     </main>
@@ -145,17 +197,87 @@ export const renderHome = (container: HTMLDivElement) => {
   `;
 
   initHeader();
+  initHeroCarousel();
   initCatalog();
   initMembers();
   initContactForm();
+  initStats();
+  initReveal();
 
   if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+};
+
+/* --- Tarjeta de cifras: cuenta ascendente al entrar en vista --- */
+
+const statValues = new Map<string, number>();
+let statsVisible = false;
+let statsObserver: IntersectionObserver | undefined;
+
+const formatStat = (value: number) => value.toLocaleString('es-CO');
+
+const animateStat = (el: HTMLElement, target: number) => {
+  if (el.dataset.done === 'true') return;
+  el.dataset.done = 'true';
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('requestAnimationFrame' in window)) {
+    el.textContent = formatStat(target);
+    return;
+  }
+  const duration = 1200;
+  const start = performance.now();
+  const step = (now: number) => {
+    const t = Math.min((now - start) / duration, 1);
+    const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+    el.textContent = formatStat(Math.round(target * eased));
+    if (t < 1 && el.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+
+const flushStats = () => {
+  if (!statsVisible) return;
+  statValues.forEach((value, key) => {
+    const el = document.querySelector<HTMLElement>(`.stat-value[data-stat="${key}"]`);
+    if (el) animateStat(el, value);
+  });
+};
+
+const setStat = (key: string, value: number) => {
+  statValues.set(key, value);
+  flushStats();
+};
+
+const initStats = () => {
+  statsObserver?.disconnect();
+  statValues.clear();
+  statsVisible = false;
+
+  // Valores estáticos configurados con `value` se muestran de inmediato.
+  STATS.forEach(stat => { if (stat.value !== undefined) setStat(stat.key, stat.value); });
+  setStat('publicaciones', PUBLICATIONS.length);
+
+  const card = document.querySelector<HTMLElement>('.stats-card');
+  if (!card) return;
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion || !('IntersectionObserver' in window)) {
+    statsVisible = true;
+    flushStats();
+    return;
+  }
+
+  statsObserver = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      statsVisible = true;
+      flushStats();
+      statsObserver?.disconnect();
+    }
+  }, { threshold: 0.4 });
+  statsObserver.observe(card);
 };
 
 const initCatalog = () => {
   const grid = document.querySelector<HTMLDivElement>('#api-projects');
   const form = document.querySelector<HTMLFormElement>('#catalog-filters');
-  const stats = document.querySelector<HTMLDivElement>('#hero-stats');
   if (!grid || !form) return;
 
   let requestId = 0;
@@ -192,15 +314,13 @@ const initCatalog = () => {
   void load();
   listProjects({ pageSize: 100 })
     .then(result => {
-      if (!stats) return;
       const devices = new Set(result.items.flatMap(p => p.dispositivos));
       const finished = result.items.filter(p => p.estadoDesarrollo === 'FINALIZADO').length;
-      stats.innerHTML = `
-        <div><strong>${result.total}</strong><span>proyectos publicados</span></div>
-        <div><strong>${finished}</strong><span>experiencias finalizadas</span></div>
-        <div><strong>${devices.size}</strong><span>dispositivos soportados</span></div>`;
+      setStat('proyectos', result.total);
+      setStat('finalizados', finished);
+      setStat('dispositivos', devices.size);
     })
-    .catch(() => { /* sin estadísticas si el API no responde */ });
+    .catch(() => { /* sin estadísticas si el API no responde: quedan en "—" */ });
 };
 
 const initMembers = () => {
@@ -208,6 +328,7 @@ const initMembers = () => {
   if (!target) return;
   listMembers()
     .then(result => {
+      setStat('investigadores', result.items.length);
       target.innerHTML = result.items.length === 0
         ? '<p>Pronto publicaremos a nuestro equipo.</p>'
         : result.items.map(member => {

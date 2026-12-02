@@ -1,4 +1,5 @@
 import './style.css'
+import './home.css'
 import './admin.css'
 import { renderHome } from './pages/Home'
 import { renderProjectDetail } from './pages/ProjectDetail'
