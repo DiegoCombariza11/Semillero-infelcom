@@ -1,6 +1,7 @@
 import './style.css'
 import './home.css'
 import './admin.css'
+import { stopHud } from './animations'
 import { renderHome } from './pages/Home'
 import { renderProjectDetail } from './pages/ProjectDetail'
 import { renderLogin } from './pages/Login'
@@ -13,6 +14,7 @@ const navigateTo = (url: string) => {
 };
 
 const router = () => {
+  stopHud(); // ninguna página debe heredar Lenis/efectos HUD de la anterior
   const path = location.pathname.replace(/\/+$/, '') || '/';
   const app = document.querySelector<HTMLDivElement>('#app')!;
 

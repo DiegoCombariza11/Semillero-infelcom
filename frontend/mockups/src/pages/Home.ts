@@ -2,8 +2,10 @@ import { Header, initHeader } from '../components/Header'
 import { Footer } from '../components/Footer'
 import { DevelopmentTeam } from '../components/DevelopmentTeam'
 import { HeroCarousel, initHeroCarousel } from '../components/HeroCarousel'
+import { Marquee } from '../components/Marquee'
 import { initReveal } from '../components/reveal'
 import { icon } from '../components/icons'
+import { startHud, refreshHud } from '../animations'
 import { listCatalog, listMembers, listProjects, type ApiProject, type CatalogItem } from '../api'
 import { DEVELOPMENT_STATUS, PLACEHOLDER_COVER, escapeHtml, safeUrl } from '../utils'
 
@@ -45,13 +47,14 @@ const PUBLICATIONS = [
   }
 ];
 
-export const projectCard = (project: ApiProject): string => `
+export const projectCard = (project: ApiProject, index = 0): string => `
   <a href="/proyecto?slug=${encodeURIComponent(project.slug)}" data-link class="catalog-card">
     <div class="catalog-card-media">
       <img src="${escapeHtml(safeUrl(project.imagenPortadaUrl) || PLACEHOLDER_COVER)}" alt="${escapeHtml(project.titulo)}" loading="lazy" />
       ${project.destacado ? '<span class="catalog-card-flag">Destacado</span>' : ''}
     </div>
     <div class="catalog-card-body">
+      <span class="catalog-card-index">${String(index + 1).padStart(2, '0')} / PROYECTO</span>
       <div class="catalog-card-tags">
         ${project.tiposRealidad.map(tipo => `<span class="tag tag-gold">${escapeHtml(tipo)}</span>`).join('')}
         <span class="tag">${escapeHtml(DEVELOPMENT_STATUS[project.estadoDesarrollo] ?? project.estadoDesarrollo)}</span>
@@ -59,7 +62,7 @@ export const projectCard = (project: ApiProject): string => `
       <h3>${escapeHtml(project.titulo)}</h3>
       <p>${escapeHtml(project.resumen ?? '')}</p>
       ${project.dispositivos.length ? `<p class="catalog-card-devices">${escapeHtml([...project.motores, ...project.dispositivos].join(' · '))}</p>` : ''}
-      <span class="catalog-card-link">Ver proyecto ${icon('arrow-right', 16)}</span>
+      <span class="catalog-card-link"><span class="scramble-label">Ver proyecto</span> ${icon('arrow-right', 16)}</span>
     </div>
   </a>
 `;
@@ -73,6 +76,7 @@ export const renderHome = (container: HTMLDivElement) => {
     ${Header({ overlay: true })}
     <main>
       ${HeroCarousel()}
+      ${Marquee()}
 
       <!-- El semillero en cifras -->
       <section class="stats" aria-label="El semillero en cifras">
@@ -90,7 +94,7 @@ export const renderHome = (container: HTMLDivElement) => {
       <!-- Nosotros -->
       <section id="nosotros" class="section section--light">
         <div class="container about-grid">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <p class="eyebrow">Nosotros</p>
             <h2>¿Quiénes Somos?</h2>
             <p class="lead">Somos un equipo multidisciplinario de la UPTC, enfocado en investigar, desarrollar y aplicar tecnologías inmersivas. Buscamos resolver problemas del entorno mediante simuladores, experiencias interactivas y visualización 3D avanzada.</p>
@@ -115,10 +119,10 @@ export const renderHome = (container: HTMLDivElement) => {
       </section>
 
       <!-- Catálogo de Proyectos -->
-      <section id="catalogo" class="section section--white">
+      <section id="catalogo" class="section section--dark" data-hud="PROYECTOS">
         <div class="container">
           <div class="catalog-head">
-            <div class="section-head" data-reveal>
+            <div class="section-head">
               <p class="eyebrow">Proyectos</p>
               <h2>Catálogo de Proyectos</h2>
             </div>
@@ -142,7 +146,7 @@ export const renderHome = (container: HTMLDivElement) => {
       <!-- Investigadores -->
       <section id="investigadores" class="section section--light">
         <div class="container">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <p class="eyebrow">Investigación</p>
             <h2>Nuestro Equipo de Investigadores</h2>
           </div>
@@ -155,7 +159,7 @@ export const renderHome = (container: HTMLDivElement) => {
       <!-- Publicaciones y Transferencia -->
       <section id="publicaciones" class="section section--white">
         <div class="container">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <p class="eyebrow">Publicaciones</p>
             <h2>Publicaciones y Transferencia</h2>
             <p class="lead">Artículos, ponencias y divulgación científica de nuestro semillero.</p>
@@ -175,9 +179,9 @@ export const renderHome = (container: HTMLDivElement) => {
       </section>
 
       <!-- Contacto -->
-      <section id="contacto" class="section section--dark">
+      <section id="contacto" class="section section--dark" data-hud="CONTACTO">
         <div class="container contact-grid">
-          <div class="section-head" data-reveal>
+          <div class="section-head">
             <p class="eyebrow">Escríbenos</p>
             <h2>Contacto</h2>
             <p class="lead">¿Tienes dudas o te interesa unirte al semillero de VR/XR? Escríbenos y con gusto te responderemos.</p>
@@ -187,7 +191,7 @@ export const renderHome = (container: HTMLDivElement) => {
               <input name="nombre" type="text" placeholder="Nombre completo" required aria-label="Nombre completo" />
               <input name="correo" type="email" placeholder="Correo electrónico institucional" required aria-label="Correo electrónico" />
               <textarea name="mensaje" rows="4" placeholder="Mensaje..." required aria-label="Mensaje"></textarea>
-              <button type="submit" class="btn btn-primary">Enviar Mensaje</button>
+              <button type="submit" class="btn btn-primary"><span class="scramble-label">Enviar Mensaje</span></button>
             </form>
           </div>
         </div>
@@ -203,6 +207,7 @@ export const renderHome = (container: HTMLDivElement) => {
   initContactForm();
   initStats();
   initReveal();
+  startHud({ page: 'home' });
 
   if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
 };
@@ -291,9 +296,11 @@ const initCatalog = () => {
       grid.innerHTML = result.items.length === 0
         ? '<p class="catalog-empty">No hay proyectos que coincidan con la búsqueda.</p>'
         : result.items.map(projectCard).join('');
+      refreshHud();
     } catch (error) {
       if (current !== requestId) return;
       grid.innerHTML = `<p class="catalog-empty">${escapeHtml((error as Error).message || 'No fue posible cargar los proyectos desde la API.')}</p>`;
+      refreshHud();
     }
   };
 
@@ -344,6 +351,7 @@ const initMembers = () => {
               ${member.programaAcademico ? `<p class="member-program">${escapeHtml(member.programaAcademico)}</p>` : ''}
             </div>`;
           }).join('');
+      refreshHud();
     })
     .catch(() => { target.innerHTML = '<p>No fue posible cargar el equipo.</p>'; });
 };

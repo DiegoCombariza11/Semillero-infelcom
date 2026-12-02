@@ -42,6 +42,15 @@
   --header-h: 78px;
   --dur: 250ms;
   --ease: cubic-bezier(.2,.7,.2,1);
+
+  /* Capa HUD / sci-fi */
+  --hud-bg: #060D1F;
+  --hud-bg-rgb: 6 13 31;
+  --hud-gold: #FFD000;
+  --hud-gold-rgb: 255 208 0;
+  --hud-cyan: #00D4FF;
+  --hud-cyan-rgb: 0 212 255;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 * {
@@ -153,7 +162,7 @@ ul {
 
 /* Modo superpuesto (Home): transparente sobre el hero oscuro hasta hacer scroll */
 .header--overlay:not(.is-scrolled):not(.menu-open) {
-  background: linear-gradient(rgb(var(--ink-rgb) / .55), transparent);
+  background: linear-gradient(rgb(var(--hud-bg-rgb) / .55), transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border-bottom-color: transparent;
@@ -237,6 +246,7 @@ ul {
 }
 
 .nav-links a {
+  display: inline-block;
   position: relative;
   color: var(--text-secondary);
   transition: color 200ms ease;

@@ -4,7 +4,7 @@ import { escapeHtml } from '../utils';
 export const Hero = (project: Project): string => {
   const cover = project.coverImage.replace(/[()]/g, encodeURIComponent);
   return `
-    <section class="hero animate-fade-up" style="background-image: url('${escapeHtml(cover)}');">
+    <section class="hero animate-fade-up" data-hud="PROYECTO" style="background-image: url('${escapeHtml(cover)}');">
       <div class="hero-overlay"></div>
       <div class="hero-diagonal-container">
         <div class="stripe-black"></div>
